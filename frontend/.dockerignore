@@ -1,0 +1,34 @@
+# Frontend ignores — Vite deps di-install ulang di dalam image builder.
+
+# Dependency & build artifacts (di-rebuild di dalam image)
+node_modules/
+dist/
+.vite/
+
+# Secrets
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# Lint / type-check cache
+.eslintcache
+.tsbuildinfo
+
+# File yang bukan source app (ekstensi Chrome diluar scope FE image)
+# Catatan: extensions/ di root TIDAK di-include ke FE image, jadi tidak
+# perlu di-ignore di sini — Dockerfile FE hanya COPY frontend/.

@@ -1,0 +1,82 @@
+{
+  "manifest_version": 3,
+  "name": "Arsip Pintar - Auto Archive",
+  "short_name": "Arsip Pintar",
+  "version": "1.0.6",
+  "description": "Zero-click archiving: otomatis tangkap, OCR, klasifikasikan, dan arsipkan dokumen akademik (KRS, KHS, Sertifikat, Transkrip) ke Arsip Pintar saat Anda mengunduh file dari browser.",
+  "author": "IS Capstone 2026",
+  "minimum_chrome_version": "116",
+
+  "action": {
+    "default_title": "Arsip Pintar",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+
+  "permissions": [
+    "downloads",
+    "storage",
+    "notifications",
+    "alarms",
+    "activeTab",
+    "scripting"
+  ],
+  
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/content_script.js"
+      ],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/blob_hook.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    }
+  ],
+
+  "host_permissions": [
+    "https://arsip-mhs.sinflab.my.id/*",
+    "http://localhost:7000/*",
+    "http://127.0.0.1:7000/*",
+    "http://*/*",
+    "https://*/*"
+  ],
+
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/*.png", "icons/*.svg"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

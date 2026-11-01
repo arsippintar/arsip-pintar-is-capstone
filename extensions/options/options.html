@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arsip Pintar — Settings</title>
+    <link rel="stylesheet" href="options.css" />
+    <!-- <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script> -->
+  </head>
+  <body>
+    <main class="ap-page">
+      <header class="ap-page-head">
+        <img src="../icons/icon-48.png" alt="" class="ap-logo" />
+        <div>
+          <h1 class="ap-page-title">Arsip Pintar — Extension Settings</h1>
+          <p class="ap-page-sub">
+            Zero-click archiving untuk dokumen akademik. Konfigurasikan
+            koneksi ke server Arsip Pintar Anda.
+          </p>
+        </div>
+      </header>
+
+      <section class="ap-card">
+        <h2 class="ap-card-title">
+          <ion-icon name="server-outline" style="vertical-align:middle;margin-right:6px;"></ion-icon>Koneksi Backend
+        </h2>
+        <p class="ap-card-help">
+          Base URL tempat server Arsip Pintar berjalan. Default ke domain
+          produksi. Untuk pengembangan lokal, isi URL BE Anda (mis.
+          <code>http://localhost:7000</code>).
+        </p>
+
+        <label class="ap-field">
+          <span class="ap-field-label">Backend URL</span>
+          <input
+            type="url"
+            id="inp-baseurl"
+            class="ap-input"
+            placeholder="https://arsip-mhs.sinflab.my.id"
+            spellcheck="false"
+          />
+        </label>
+
+        <label class="ap-field">
+          <span class="ap-field-label">API Key</span>
+          <div class="ap-input-row">
+            <input
+              type="password"
+              id="inp-apikey"
+              class="ap-input"
+              placeholder="apk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" class="ap-btn-mini" id="btn-toggle-key">
+              <ion-icon name="eye-outline" style="vertical-align:middle;margin-right:3px;"></ion-icon>Tampilkan
+            </button>
+          </div>
+          <span class="ap-field-hint">
+            Buat API Key baru di web Arsip Pintar → menu
+            <strong>API Key</strong> → <strong>Generate Key</strong>.
+            Tempel nilainya di sini.
+          </span>
+        </label>
+
+        <div class="ap-row-2">
+          <button class="ap-btn ap-btn--primary" id="btn-save">
+            <ion-icon name="save-outline" style="margin-right:6px;font-size:14px;"></ion-icon>Simpan
+          </button>
+          <button class="ap-btn ap-btn--ghost" id="btn-test-conn">
+            <ion-icon name="wifi-outline" style="margin-right:6px;font-size:14px;"></ion-icon>Tes Koneksi
+          </button>
+        </div>
+
+        <div class="ap-status" id="status-box" hidden></div>
+      </section>
+
+      <section class="ap-card">
+        <h2 class="ap-card-title">
+          <ion-icon name="options-outline" style="vertical-align:middle;margin-right:6px;"></ion-icon>Perilaku
+        </h2>
+
+        <label class="ap-check">
+          <input type="checkbox" id="inp-autoarchive" />
+          <span>
+            <strong>Aktifkan auto-archive</strong>
+            <small>Tangkap download otomatis dan upload ke Arsip Pintar.</small>
+          </span>
+        </label>
+
+        <label class="ap-check">
+          <input type="checkbox" id="inp-notif" />
+          <span>
+            <strong>Tampilkan notifikasi</strong>
+            <small>
+              Notifikasi browser setiap ada dokumen tersimpan atau gagal.
+              Pengabaian oleh AI (non-akademik) tetap diam.
+            </small>
+          </span>
+        </label>
+      </section>
+
+      <!-- Bagian Tentang: diisi dinamis dari manifest oleh options.js -->
+      <section class="ap-card" id="about-card">
+        <h2 class="ap-card-title">
+          <ion-icon name="information-circle-outline" style="vertical-align:middle;margin-right:6px;"></ion-icon>Tentang
+        </h2>
+        <dl class="ap-dl" id="about-dl">
+          <!-- diisi oleh options.js via renderAbout() -->
+        </dl>
+      </section>
+
+      <footer class="ap-page-foot">
+        <button class="ap-btn ap-btn--danger" id="btn-reset">
+          <ion-icon name="trash-outline" style="margin-right:6px;font-size:14px;"></ion-icon>Hapus Semua Data
+        </button>
+      </footer>
+    </main>
+
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

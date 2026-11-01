@@ -1,0 +1,21 @@
+# Root ignores — hanya untuk jaga-jaga kalau nanti ada root-level build
+# (mis. multi-stage image agregat). Saat ini docker-compose build per service
+# di folder masing-masing, tapi tetap aman punya ignore di sini.
+
+# VCS
+.git/
+.gitignore
+
+# Root-level secrets / runtime
+.env
+.env.docker
+.env.*.local
+.env.docker.local
+
+# Local tools
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

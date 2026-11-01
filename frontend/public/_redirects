@@ -1,0 +1,14 @@
+# SPA fallback untuk React Router — semua path yang bukan asset statis
+# harus di-fallback ke index.html agar React Router bisa handle route
+# client-side (/dokumen, /api-keys, /profile, dll).
+#
+# Format: <source> <destination> [<code>]
+# - /api/* TIDAK di-fallback — biarkan Nginx/Caddy/Cloudflare forward ke
+#   backend FastAPI.
+# - Asset di /assets/* dan file dengan extension (svg/png/jpg/ico/css/js/woff2)
+#   juga tidak di-fallback — biarkan served langsung.
+# - Sisanya (/dokumen, /api-keys, /profile, /dokumen/view/abc-123, dll)
+#   di-fallback ke index.html.
+
+/api/*      /api/:splat    200
+/*          /index.html    200

@@ -1,0 +1,104 @@
+from __future__ import annotations
+
+from typing import Annotated, List
+
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from pydantic import field_validator
+
+class Settings(BaseSettings):
+    PROJECT_NAME: str = "Arsip Pintar"
+    DEBUG: bool = True
+    PORT_BE: int = 7000
+
+    DATABASE_URL: str
+    DATABASE_URL_SYNC: str
+
+    # ── JWT untuk web (PRD F-AUTH-02) ─────────────────────────────────────
+    JWT_SECRET_KEY: str
+    JWT_ALGORITHM: str = "HS256"
+    JWT_ACCESS_TOKEN_EXPIRES_MIN: int = 60 * 24   # 1 hari
+    JWT_REFRESH_TOKEN_EXPIRES_MIN: int = 60 * 24 * 7  # 7 hari
+
+    # ── OPA (authorization) ───────────────────────────────────────────────
+    OPA_URL: str = "http://75.75.75.50:8181"
+
+    # ── Admin gate (env-driven) ───────────────────────────────────────────
+    # Daftar email yang boleh akses endpoint /api/admin/*. Dikirim dari
+    # environment variable ADMIN_EMAILS (comma-separated). Tidak pakai kolom
+    # DB sehingga tidak perlu migrasi — cukup set env saat deploy.
+    #
+    # ``NoDecode`` memberitahu pydantic-settings untuk tidak JSON-decode
+    # nilai ini dari env (yang terjadi otomatis untuk tipe List). Tanpa
+    # ``NoDecode``, ``"a@b,c@d"`` akan dianggap invalid JSON. Validator
+    # ``mode="before"`` kita parse string comma-separated menjadi list.
+    ADMIN_EMAILS: Annotated[List[str], NoDecode] = []
+
+    @field_validator("ADMIN_EMAILS", mode="before")
+    @classmethod
+    def _parse_admin_emails(cls, v):
+        if v is None or v == "":
+            return []
+        if isinstance(v, str):
+            return [s.strip().lower() for s in v.split(",") if s.strip()]
+        if isinstance(v, list):
+            return [str(s).strip().lower() for s in v if str(s).strip()]
+        return v
+
+    # ── CORS ──────────────────────────────────────────────────────────────
+    CORS_ORIGINS: str = "*"
+
+    # ── SMTP ──────────────────────────────────────────────────────────────
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASS: str = ""
+    SMTP_SECURE: bool = False
+    SMTP_FROM_NAME: str = "Arsip Pintar"
+    SMTP_FROM_EMAIL: str = ""
+    SMTP_REPLY_TO_NAME: str = "Arsip Pintar"
+    SMTP_MAIL_TEST_TO: str = ""
+
+    # ── Arsip Pintar: MinIO / S3 ───────────────────────────────────────────
+    MINIO_ENABLED: bool = True
+    MINIO_ENDPOINT: str = "localhost:9000"
+    MINIO_PUBLIC_ENDPOINT: str = ""  # kosong = pakai MINIO_ENDPOINT
+    MINIO_ACCESS_KEY: str = "minioadmin"
+    MINIO_SECRET_KEY: str = "minioadmin"
+    MINIO_BUCKET: str = "arsip-pintar"
+    MINIO_SECURE: bool = False
+    MINIO_REGION: str = "us-east-1"
+    # Masa berlaku presigned URL (detik). PRD NFR #3: 60 detik.
+    PRESIGNED_EXPIRES_SECONDS: int = 60
+
+    # ── Arsip Pintar: Batasan upload (sesuai PRD NFR #1: 10 MB per file) ──
+    MAX_FILE_SIZE_BYTES: int = 10 * 1024 * 1024
+    MAX_FOLDER_TOTAL_BYTES: int = 50 * 1024 * 1024
+    MAX_FILES_PER_UPLOAD: int = 500
+    PART_SIZE: int = 5 * 1024 * 1024
+    DEFAULT_STORAGE_QUOTA_BYTES: int = 15 * 1024 * 1024 * 1024  # 15 GB
+
+    # ── Arsip Pintar: OCR & Klasifikasi IndoBERT ──────────────────────────
+    MODELS_FOLDER: str = "../models"
+    OCR_LANG: str = "ind+eng"
+    OCR_MIN_TEXT_LENGTH: int = 12
+    CLASSIFIER_CONFIDENCE_THRESHOLD: float = 0.55
+    CLASSIFIER_MODEL_FILE: str = "model.onnx"
+    CLASSIFIER_MAX_CHARS: int = 2000  # truncate teks sebelum masuk model
+
+    # ── Admin: batas upload file model ONNX (override 10 MB NFR untuk
+    #    endpoint /api/admin/models/onnx — model.onnx.data bisa ~500 MB) ─
+    MAX_MODEL_FILE_BYTES: int = 700 * 1024 * 1024  # 700 MB headroom
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        if not self.CORS_ORIGINS or self.CORS_ORIGINS == "*":
+            return ["*"]
+        return [origin.strip().rstrip("/") for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+    @property
+    def minio_public_endpoint(self) -> str:
+        return self.MINIO_PUBLIC_ENDPOINT.strip() or self.MINIO_ENDPOINT
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+settings = Settings()

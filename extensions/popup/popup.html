@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arsip Pintar</title>
+    <link rel="stylesheet" href="popup.css" />
+    <!-- <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script> -->
+  </head>
+  <body>
+    <div class="ap-root">
+      <header class="ap-header">
+        <img src="../icons/icon-48.png" alt="" class="ap-logo" />
+        <div class="ap-title-block">
+          <h1 class="ap-title">Arsip Pintar</h1>
+          <p class="ap-subtitle" id="status-line">Memuat…</p>
+        </div>
+        <span class="ap-dot" id="status-dot" title="Status"></span>
+      </header>
+
+      <section class="ap-toast" id="new-upload-toast" hidden>
+        <div class="ap-toast-icon" aria-hidden="true">
+          <ion-icon name="checkmark-outline"></ion-icon>
+        </div>
+        <div class="ap-toast-body">
+          <div class="ap-toast-title" id="new-upload-title">File baru tersimpan</div>
+          <div class="ap-toast-meta" id="new-upload-meta"></div>
+        </div>
+        <button
+          class="ap-toast-close"
+          id="new-upload-close"
+          type="button"
+          aria-label="Tutup"
+        >
+          <ion-icon name="close-outline"></ion-icon>
+        </button>
+      </section>
+
+      <section class="ap-stats" id="stats-block" hidden>
+        <div class="ap-stat ap-stat--ok">
+          <span class="ap-stat-num" id="stat-archived">0</span>
+          <span class="ap-stat-label">Tersimpan</span>
+        </div>
+        <div class="ap-stat ap-stat--mute">
+          <span class="ap-stat-num" id="stat-ignored">0</span>
+          <span class="ap-stat-label">Diabaikan</span>
+        </div>
+        <div class="ap-stat ap-stat--err">
+          <span class="ap-stat-num" id="stat-failed">0</span>
+          <span class="ap-stat-label">Gagal</span>
+        </div>
+      </section>
+
+      <section class="ap-empty-config" id="empty-config" hidden>
+        <p class="ap-info">
+          Extension belum dikonfigurasi. Buka halaman Settings untuk
+          menempel API Key dari Arsip Pintar.
+        </p>
+        <button class="ap-btn ap-btn--primary" id="btn-open-options">
+          Buka Settings
+        </button>
+      </section>
+
+      <section class="ap-section" id="configured-actions" hidden>
+        <div class="ap-row">
+          <label class="ap-toggle">
+            <input type="checkbox" id="toggle-auto" />
+            <span>Auto-archive download</span>
+          </label>
+        </div>
+        <div class="ap-row">
+          <label class="ap-toggle">
+            <input type="checkbox" id="toggle-notif" />
+            <span>Tampilkan notifikasi</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="ap-section" id="recent-section" hidden>
+        <div class="ap-section-head">
+          <h2 class="ap-section-title">Aktivitas Terakhir</h2>
+          <button class="ap-link" id="btn-clear-history" type="button">
+            Bersihkan
+          </button>
+        </div>
+        <ul class="ap-recent" id="recent-list"></ul>
+      </section>
+
+      <footer class="ap-footer">
+        <button class="ap-btn ap-btn--ghost" id="btn-test">
+          <ion-icon name="wifi-outline" style="margin-right:5px;font-size:14px;"></ion-icon>
+          Tes Koneksi
+        </button>
+        <button class="ap-btn ap-btn--ghost" id="btn-options-footer">
+          <ion-icon name="settings-outline" style="margin-right:5px;font-size:14px;"></ion-icon>
+          Settings
+        </button>
+      </footer>
+    </div>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

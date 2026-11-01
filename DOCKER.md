@@ -1,0 +1,393 @@
+# Panduan Docker — Arsip Pintar
+
+Dokumen ini menjelaskan cara menjalankan **Arsip Pintar** (backend FastAPI +
+frontend Vite/Nginx) sebagai container Docker lewat `docker-compose.yml`.
+
+Database (Postgres) dan MinIO **tidak** di-compose di sini — diasumsikan
+sudah tersedia di luar (managed / shared infra). Konfigurasi koneksinya
+diisi lewat `.env.docker`.
+
+---
+
+## 1. Prasyarat
+
+| Tool | Versi minimum | Cek |
+|---|---|---|
+| Docker Engine | 24.0+ | `docker --version` |
+| Docker Compose | v2 (plugin) | `docker compose version` |
+| RAM kosong | ≥ 4 GB | IndoBERT ONNX (~600 MB) + image build butuh headroom |
+
+Tempatkan `model.onnx` & `model.onnx.data` di folder `./models/` di repo
+**sebelum** build pertama kali — bind-mount dipakai saat runtime, tapi
+kalau classifier gagal warm-up container backend akan tetap up (lihat log).
+
+---
+
+## 2. Struktur file yang relevan
+
+```
+arsip-pintar-is/
+├── docker-compose.yml          # entrypoint utama
+├── .env.docker.example         # template env (COPY → .env.docker)
+├── .env.docker                 # ← Anda buat ini dari template
+├── models/                     # bind-mount ke /app/models di container BE
+│   ├── model.onnx
+│   └── model.onnx.data
+├── backend/
+│   ├── Dockerfile              # multi-stage, runtime port = PORT_BE
+│   ├── .dockerignore
+│   └── app/ ...
+└── frontend/
+    ├── Dockerfile              # build Vite → dist, serve via nginx
+    ├── nginx.conf.template     # di-render envsubst saat container start
+    ├── docker-entrypoint.sh    # render nginx + exec
+    └── .dockerignore
+```
+
+---
+
+## 3. Setup env pertama kali
+
+```bash
+# Dari root repo
+cp .env.docker.example .env.docker
+$EDITOR .env.docker
+```
+
+Yang WAJIB diisi sebelum `up`:
+
+| Variabel | Contoh | Keterangan |
+|---|---|---|
+| `JWT_SECRET_KEY` | random 32+ char | JWT signing key. Generate: `openssl rand -base64 48` |
+| `ADMIN_EMAILS` | `admin@yourdomain.com` | Email yang boleh akses `/api/admin/*`. Comma-separated. |
+| `DATABASE_URL` | `postgresql+asyncpg://user:pwd@db:5432/arsip` | Backend pakai driver asyncpg. |
+| `DATABASE_URL_SYNC` | `postgresql://user:pwd@db:5432/arsip` | Dipakai Alembic (sync). |
+| `MINIO_*` | endpoint, access/secret key, bucket | Storage object untuk file terkompresi. |
+| `CORS_ORIGINS` | `http://localhost:3008` | Harus memuat origin FE yang dipakai user. |
+
+Yang boleh dibiarkan default (untuk coba-coba lokal):
+
+```ini
+PORT_BE=7000
+PORT_FE=80
+HOST_PORT_BE=7000
+HOST_PORT_FE=3008
+MINIO_SECURE=true
+ARG_VITE_ARSIP_API_URL=/api          # FE bicara lewat reverse-proxy nginx
+ARG_VITE_ADMIN_EMAILS=               # FE gating — kosongkan kalau BE yang mutlak
+```
+
+---
+
+## 4. Build & run
+
+### 4.1. Production-like (detached)
+
+```bash
+docker compose --env-file .env.docker up -d --build
+```
+
+Flags:
+- `--env-file .env.docker` — eksplisit baca env. Bisa juga export `COMPOSE_ENV_FILES=.env.docker` di shell rc.
+- `-d` — detached (background).
+- `--build` — re-build image kalau source/Dockerfile berubah.
+
+Output yang diharapkan:
+```
+[+] Running 3/3
+ ✔ Network arsip-net       Created
+ ✔ Container arsip-backend  Started
+ ✔ Container arsip-frontend Started
+```
+
+### 4.2. Development dengan log live
+
+```bash
+docker compose --env-file .env.docker up --build
+```
+
+Ctrl+C untuk stop. Container di-remove kecuali pakai `-d`.
+
+### 4.3. Cek status
+
+```bash
+docker compose ps
+# NAME              STATUS          PORTS
+# arsip-backend     Up (healthy)    0.0.0.0:7000->7000/tcp
+# arsip-frontend    Up (healthy)    0.0.0.0:3008->80/tcp
+```
+
+Tunggu sampai **keduanya `healthy`** — frontend `depends_on` backend
+dengan `condition: service_healthy`. Backend butuh ~15-30 detik untuk
+warm-up IndoBERT (cek log).
+
+---
+
+## 5. Akses service
+
+| Service | URL (default) | Catatan |
+|---|---|---|
+| Frontend (SPA) | `http://localhost:3008` | Port = `HOST_PORT_FE` |
+| Backend API | `http://localhost:7000/api/...` | Port = `HOST_PORT_BE`. Lewat frontend nginx lebih disarankan. |
+| Backend `/health` | `http://localhost:7000/health` | JSON `{status, database, minio}` |
+| Frontend `/healthz` | `http://localhost:3008/healthz` | Nginx, return `ok`. |
+
+Dari dalam container FE, backend diakses via hostname `backend` di
+docker network `arsip-net` — tidak perlu expose BE ke publik untuk
+reverse-proxy bekerja.
+
+---
+
+## 6. Cek log
+
+```bash
+# Semua service, follow
+docker compose logs -f
+
+# Hanya backend, 100 baris terakhir
+docker compose logs --tail=100 backend
+
+# Filter engine pipeline (OCR/klasifikasi)
+docker compose logs backend | grep -E '\[EXT\]|engine|classifier'
+```
+
+---
+
+## 7. Mengubah port
+
+Semua port dikontrol lewat `.env.docker`:
+
+```ini
+PORT_BE=7000        # backend listen port di dalam container
+HOST_PORT_BE=7000   # host port yang di-publish ke backend
+PORT_FE=80          # frontend (nginx) listen port di dalam container
+HOST_PORT_FE=3008   # host port yang di-publish ke frontend
+```
+
+Contoh konflik di host (port 7000 sudah dipakai):
+
+```ini
+HOST_PORT_BE=17000
+HOST_PORT_FE=13008
+```
+
+Setelah edit:
+
+```bash
+docker compose --env-file .env.docker up -d    # recreate container, tidak rebuild image
+```
+
+> `BACKEND_PORT` di service FE otomatis mengikuti `PORT_BE` lewat
+> variable substitution di compose — tidak perlu di-set manual.
+
+---
+
+## 8. Update model ONNX tanpa rebuild image
+
+Folder `./models/` di-bind-mount ke `/app/models` di container backend.
+Untuk ganti model:
+
+```bash
+# Ganti file di host
+cp /path/to/model_baru.onnx ./models/model.onnx
+cp /path/to/model_baru.onnx.data ./models/model.onnx.data
+
+# Restart backend saja (supaya ONNX session di-reload)
+docker compose restart backend
+```
+
+Atau lewat halaman Admin → Model Upload (kalau FE & BE sudah jalan) —
+itu endpoint `/api/admin/models/onnx` yang sudah ada, jadi tidak perlu
+manual replace.
+
+---
+
+## 9. Update dependency
+
+### Backend (`requirements.txt` berubah)
+
+```bash
+docker compose build backend
+docker compose up -d backend
+```
+
+### Frontend (`package.json` berubah atau kode FE)
+
+```bash
+docker compose build frontend
+docker compose up -d frontend
+```
+
+### Keduanya
+
+```bash
+docker compose build
+docker compose up -d
+```
+
+---
+
+## 10. Bersih-bersih
+
+```bash
+# Stop container, HAPUS container (volume & image tetap)
+docker compose down
+
+# Stop + hapus container + network
+docker compose down --remove-orphans
+
+# Sekaligus hapus image
+docker compose down --rmi all
+
+# Hapus semua volume (HATI-HATI: ini akan hapus data persistent kalau ada)
+docker compose down -v
+```
+
+---
+
+## 11. Troubleshooting
+
+### Frontend build sangat lama / hang di `apk add bash gettext`
+
+Image `nginx:1.27-alpine` perlu install `bash` + `gettext` (untuk `envsubst`).
+CDN default `dl-cdn.alpinelinux.org` (Fastly) bisa **hang >50 menit** saat
+handshake dari network ini. Backend mungkin sudah cached, FE masih harus
+pull Alpine index.
+
+Fix sudah dipasang: FE Dockerfile default ke mirror `https://kebo.pens.ac.id/alpine`
+(PENS Surabaya). Override via `.env.docker`:
+
+```ini
+APK_MIRROR=https://mirror.its.ac.id/alpine   # atau kartolo/etc
+```
+
+Lalu:
+
+```bash
+# WAJIB cancel build lama yang masih nunggu Alpine CDN
+docker compose down
+docker builder prune -af   # bersihkan failed cache
+
+docker compose --env-file .env.docker up -d --build
+```
+
+### Backend build gagal: "Failed to fetch ... Connection timed out"
+
+Image `python:3.12-slim` saat ini berbasis Debian 13 (Trixie). Mirror
+default `deb.debian.org` pakai Fastly CDN, dari network tertentu sering
+**timeout/404 intermiten** saat `apt-get update` (terutama di region
+Indonesia). Fix: override mirror di `.env.docker`:
+
+```ini
+APT_MIRROR=https://kartolo.sby.datautama.net.id/debian   # Surabaya (default)
+# atau
+APT_MIRROR=https://mirror.its.ac.id/debian               # ITS Surabaya
+```
+
+Lalu rebuild:
+
+```bash
+docker compose build backend
+```
+
+Kalau masih gagal, tambah retries (sudah ada 5× di Dockerfile) atau
+jalankan manual untuk debug:
+
+```bash
+docker build --build-arg APT_MIRROR=https://kartolo.sby.datautama.net.id/debian \
+    --progress=plain -t arsip-pintar/backend:debug ./backend
+```
+
+### Backend `unhealthy` / `database: error`
+
+DB host tidak reachable dari container. Cek:
+
+```bash
+docker compose exec backend curl -v telnet://<db-host>:5432 2>&1 | head
+```
+
+Kalau DB ada di host yang sama dengan docker (laptop dev), tambahkan
+`extra_hosts` di `docker-compose.yml`:
+
+```yaml
+services:
+  backend:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # ...
+```
+
+Lalu `DATABASE_URL` pakai hostname `host.docker.internal`:
+`postgresql+asyncpg://user:pwd@host.docker.internal:5432/dbname`.
+
+### Backend `minio: error`
+
+Endpoint/credential MinIO salah. Cek dari dalam container:
+
+```bash
+docker compose exec backend python -c "
+import asyncio
+from app.core.minio import ensure_bucket
+asyncio.run(ensure_bucket())
+"
+```
+
+### Frontend stuck di build ("vite build" lama)
+
+Biasanya karena `node_modules` cache lokal terbawa ke build context.
+Pastikan `frontend/.dockerignore` ada (lihat §2). Untuk paksa re-build
+tanpa cache:
+
+```bash
+docker compose build --no-cache frontend
+```
+
+### Upload dari extension dapat 524 (timeout)
+
+Sudah ada watchdog 25s di backend (`PIPELINE_TIMEOUT_SECONDS` di
+`backend/app/core/archive_engine.py`). Kalau tetap dapat 524:
+
+1. Cek log backend saat upload — cari `Engine pipeline timeout`.
+2. Kalau frequent, naikkan timeout backend (perlu re-deploy image BE).
+3. Cek apakah MinIO reachable dari container BE (lambat upload = timeout).
+4. Pastikan Cloudflare/nginx di depan tidak memotong di < 30s.
+
+### Port host bentrok
+
+Edit `HOST_PORT_BE` / `HOST_PORT_FE` di `.env.docker` lalu `up -d`.
+
+### Image FE size besar (>200 MB)
+
+Build Vite harusnya ~5-15 MB. Cek:
+
+```bash
+docker images arsip-pintar/frontend
+docker history arsip-pintar/frontend --no-trunc
+```
+
+Penyebab umum: `node_modules` lokal ter-COPY karena `.dockerignore`
+frontend hilang.
+
+---
+
+## 12. Catatan produksi
+
+1. **HTTPS termination** — compose ini serve HTTP. Untuk prod, taruh
+   Cloudflare / nginx-proxy di depan dan propagasi `X-Forwarded-Proto`
+   (sudah didukung nginx.conf FE). Backend listen di belakang private
+   network — tidak perlu expose BE ke internet publik.
+2. **Secrets** — `.env.docker` jangan di-commit. Pakai Docker secrets
+   atau vault kalau deploy ke Kubernetes / Swarm.
+3. **Persistent storage** — folder `./models/` di-host boleh di-bind ke
+   Docker volume supaya persist across `compose down`. Contoh:
+   ```yaml
+   volumes:
+     - arsip-models:/app/models:ro
+   volumes:
+     arsip-models:
+   ```
+4. **Resource limit** — tambahkan `deploy.resources` di compose kalau
+   deploy ke Swarm / Kubernetes.
+5. **Logging** — default json-file driver. Untuk aggregated logs pakai
+   `logging.driver: "json-file"` + `logging.options` atau driver
+   external (Loki / Fluentd).

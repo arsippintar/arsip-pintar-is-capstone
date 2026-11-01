@@ -1,0 +1,497 @@
+/* Popup stylesheet — Vercel design tokens, vanilla CSS.
+   Popup Chrome dibatasi 800x600 px, layout fixed-width 360px. */
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+  --card: #f7f7f7;
+  --card-foreground: #171717;
+  --popover: #f7f7f7;
+  --popover-foreground: #171717;
+  --primary: #171717;
+  --primary-foreground: #ffffff;
+  --secondary: #d0d0d0;
+  --secondary-foreground: #0a0a0a;
+  --muted: #f2f2f2;
+  --muted-foreground: #6a6a6a;
+  --accent: #171717;
+  --accent-foreground: #ffffff;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #dfdfdf;
+  --input: #dfdfdf;
+  --ring: #171717;
+  --sidebar: #f4f4f4;
+  --sidebar-foreground: #171717;
+  --sidebar-primary: #171717;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #171717;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #dfdfdf;
+  --sidebar-ring: #171717;
+
+  /* semantic aliases kept for backward compat */
+  --bg: var(--background);
+  --fg: var(--foreground);
+  --surface: var(--card);
+  --hover: var(--muted);
+  --ok: #16a34a;
+  --warn: #d97706;
+  --err: var(--destructive);
+  --radius: 8px;
+}
+
+.dark {
+  --background: #171715;
+    --foreground: #f5f5f4;
+    --card: #232321;
+    --card-foreground: #f5f5f4;
+    --popover: #232321;
+    --popover-foreground: #f5f5f4;
+    --primary: #535353;
+    --primary-foreground: #ffffff;
+    --secondary: #2d2d2b;
+    --secondary-foreground: #ffffff;
+    --muted: #292927;
+    --muted-foreground: #939392;
+    --accent: #7b7b7b;
+    --accent-foreground: #0a0a0a;
+    --destructive: #ef4444;
+    --destructive-foreground: #0a0a0a;
+    --border: #3c3c3a;
+    --input: #3c3c3a;
+    --ring: #7b7b7b;
+    --sidebar: #20201e;
+    --sidebar-foreground: #f5f5f4;
+    --sidebar-primary: #535353;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #7b7b7b;
+    --sidebar-accent-foreground: #0a0a0a;
+    --sidebar-border: #3c3c3a;
+    --sidebar-ring: #7b7b7b;
+
+    --bg: var(--background);
+    --fg: var(--foreground);
+    --surface: var(--card);
+    --hover: var(--muted);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #171715;
+    --foreground: #f5f5f4;
+    --card: #232321;
+    --card-foreground: #f5f5f4;
+    --popover: #232321;
+    --popover-foreground: #f5f5f4;
+    --primary: #535353;
+    --primary-foreground: #ffffff;
+    --secondary: #2d2d2b;
+    --secondary-foreground: #ffffff;
+    --muted: #292927;
+    --muted-foreground: #939392;
+    --accent: #7b7b7b;
+    --accent-foreground: #0a0a0a;
+    --destructive: #ef4444;
+    --destructive-foreground: #0a0a0a;
+    --border: #3c3c3a;
+    --input: #3c3c3a;
+    --ring: #7b7b7b;
+    --sidebar: #20201e;
+    --sidebar-foreground: #f5f5f4;
+    --sidebar-primary: #535353;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #7b7b7b;
+    --sidebar-accent-foreground: #0a0a0a;
+    --sidebar-border: #3c3c3a;
+    --sidebar-ring: #7b7b7b;
+
+    --bg: var(--background);
+    --fg: var(--foreground);
+    --surface: var(--card);
+    --hover: var(--muted);
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 360px;
+  background: var(--background);
+  color: var(--foreground);
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu,
+    Cantarell, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ap-root {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ─── Header ─────────────────────────────────────────── */
+.ap-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--sidebar);
+}
+
+.ap-logo {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 6px;
+}
+
+.ap-title-block {
+  flex: 1;
+  min-width: 0;
+}
+
+.ap-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+}
+
+.ap-subtitle {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ap-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--secondary);
+  flex-shrink: 0;
+  transition: background 200ms;
+}
+
+.ap-dot--ok {
+  background: var(--ok);
+}
+
+.ap-dot--warn {
+  background: var(--warn);
+}
+
+.ap-dot--err {
+  background: var(--destructive);
+}
+
+/* ─── New-upload toast ─────────────────────────────── */
+.ap-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: rgba(22, 163, 74, 0.06);
+  border-bottom: 1px solid rgba(22, 163, 74, 0.2);
+  animation: ap-toast-slide 220ms ease-out;
+}
+
+.ap-toast[hidden] {
+  display: none;
+}
+
+.ap-toast-icon {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ap-toast-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.ap-toast-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ok);
+}
+
+.ap-toast-meta {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ap-toast-close {
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  color: var(--muted-foreground);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-family: inherit;
+  transition: background 120ms;
+}
+
+.ap-toast-close:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+@keyframes ap-toast-slide {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ─── Stats ─────────────────────────────────────────── */
+.ap-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  background: var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.ap-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 8px;
+  background: var(--background);
+}
+
+.ap-stat-num {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  color: var(--foreground);
+}
+
+.ap-stat-label {
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  color: var(--muted-foreground);
+  margin-top: 2px;
+}
+
+.ap-stat--ok .ap-stat-num {
+  color: var(--ok);
+}
+
+.ap-stat--err .ap-stat-num {
+  color: var(--destructive);
+}
+
+/* ─── Empty / CTA ───────────────────────────────────── */
+.ap-empty-config {
+  padding: 20px 16px;
+  text-align: center;
+  background: var(--card);
+}
+
+.ap-info {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  margin-bottom: 14px;
+  line-height: 1.6;
+}
+
+/* ─── Section ───────────────────────────────────────── */
+.ap-section {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ap-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.ap-section-title {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+
+.ap-row {
+  display: flex;
+  align-items: center;
+  padding: 4px 0;
+}
+
+.ap-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 12px;
+  color: var(--foreground);
+}
+
+.ap-toggle input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+/* ─── Recent list ──────────────────────────────────── */
+.ap-recent {
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.ap-recent li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  transition: background 100ms;
+}
+
+.ap-recent li:hover {
+  background: var(--muted);
+}
+
+.ap-recent-name {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  color: var(--foreground);
+}
+
+.ap-recent-meta {
+  color: var(--muted-foreground);
+  font-size: 10px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.ap-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.ap-tag--archived {
+  background: rgba(22, 163, 74, 0.12);
+  color: #16a34a;
+}
+
+.ap-tag--ignored {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.ap-tag--failed {
+  background: rgba(220, 38, 38, 0.1);
+  color: var(--destructive);
+}
+
+/* ─── Buttons ───────────────────────────────────────── */
+.ap-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms, border-color 120ms, opacity 120ms;
+  font-family: inherit;
+}
+
+.ap-btn--primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  width: 100%;
+  border-color: var(--primary);
+}
+
+.ap-btn--primary:hover {
+  opacity: 0.88;
+}
+
+.ap-btn--ghost {
+  background: transparent;
+  color: var(--foreground);
+  border-color: var(--border);
+}
+
+.ap-btn--ghost:hover {
+  background: var(--muted);
+}
+
+.ap-link {
+  background: none;
+  border: none;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 0;
+  transition: color 120ms;
+}
+
+.ap-link:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+}
+
+/* ─── Footer ────────────────────────────────────────── */
+.ap-footer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  background: var(--sidebar);
+  border-top: 1px solid var(--border);
+}
+
+.ap-footer .ap-btn {
+  flex: 1;
+}

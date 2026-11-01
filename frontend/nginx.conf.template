@@ -1,0 +1,86 @@
+# =============================================================================
+# nginx.conf.template — Arsip Pintar (FE)
+# -----------------------------------------------------------------------------
+# File ini di-render oleh entrypoint.sh lewat envsubst pada container start.
+# Placeholder yang tersedia:
+#   ${PORT_FE}       — listen port nginx di dalam container (default 80)
+#   ${BACKEND_PORT}  — port upstream service `backend` di docker network
+#                      (default 7000)
+# =============================================================================
+
+server {
+    listen ${PORT_FE};
+    server_name _;
+
+    # Folder hasil `vite build` di-copy ke /usr/share/nginx/html oleh Dockerfile.
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Gzip untuk response teks (HTML, JS, CSS). Hemat bandwidth, mempercepat
+    # first load di remote lokasi.
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types
+        text/plain
+        text/css
+        text/javascript
+        application/javascript
+        application/json
+        application/xml
+        image/svg+xml;
+
+    # Security headers ringan.
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # Cache agresif untuk asset dengan hash di nama file (output Vite).
+    location ~* ^/assets/.*\.(?:js|css|woff2?|ttf|svg|png|jpe?g|gif|webp|ico)$ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+
+    # ===== API reverse-proxy =====
+    # FE berbicara ke hostname yang sama (frontend service) → nginx forward
+    # ke service `backend` di docker network. Backend tetap verifikasi
+    # CORS_ORIGINS, jadi origin FE harus ada di sana.
+    location /api/ {
+        proxy_pass http://backend:${BACKEND_PORT};
+        proxy_http_version 1.1;
+
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # Upload model ONNX (500 MB) butuh body & timeout besar. Default 1 MB
+        # nginx akan tolak dengan 413 sebelum sempat sampai ke FastAPI.
+        client_max_body_size 1024m;
+
+        proxy_connect_timeout 30s;
+        proxy_send_timeout    1800s;
+        proxy_read_timeout    1800s;
+        proxy_buffering       off;
+        proxy_request_buffering off;
+    }
+
+    # ===== SPA fallback =====
+    # Semua route non-file, non-/api/* → index.html agar React Router
+    # bisa handle path client-side.
+    location / {
+        try_files $uri $uri/ /index.html;
+
+        # index.html tidak boleh di-cache lama — biar deploy baru langsung
+        # aktif tanpa paksa Ctrl+Shift+R.
+        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+    }
+
+    # ===== Health endpoint (dipakai docker compose healthcheck) =====
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+        add_header Content-Type text/plain;
+    }
+}
