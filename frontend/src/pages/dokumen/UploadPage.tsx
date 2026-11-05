@@ -195,7 +195,7 @@ function ReviewQueueSection() {
           )}
         </div>
         <CardDescription>
-          Dokumen dengan akurasi di bawah 50%. Pilih label yang sesuai,
+          Dokumen dengan akurasi di bawah 60%. Pilih label yang sesuai,
           maka dokumen akan pindah ke halaman Dokumen.
         </CardDescription>
       </CardHeader>

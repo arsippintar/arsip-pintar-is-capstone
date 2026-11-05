@@ -61,7 +61,7 @@ export default function DashboardPage() {
                 Ada {reviewCount} dokumen perlu tinjauan!
               </h4>
               <p className="text-xs text-orange-700 dark:text-orange-400">
-                Beberapa dokumen memiliki akurasi klasifikasi di bawah 50% dan membutuhkan konfirmasi manual.
+                Beberapa dokumen memiliki akurasi klasifikasi di bawah 60% dan membutuhkan konfirmasi manual.
               </p>
             </div>
           </div>
