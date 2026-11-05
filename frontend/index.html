@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IS Capstone: Arsip Pintar</title>
+
+    <!-- Theme Color untuk Status Bar Mobile Browser -->
+    <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+
+    <!--
+      Anti-Blink Script — HARUS menjadi script pertama di <head>,
+      synchronous (no defer/async), jalan SEBELUM first paint & SEBELUM
+      React mount. Urus dua hal: (1) dark/light mode, (2) accent color.
+    -->
+    <script>
+      (function () {
+        try {
+          var THEME_KEY = "onegate-ui-theme";
+          var ACCENT_PRESET_KEY = "onegate-theme-preset";
+          var ACCENT_CUSTOM_KEY = "onegate-custom-primary";
+          var ACCENT_PRESETS = {
+            zinc: "#18181b",
+            blue: "#2563eb",
+            emerald: "#16a34a",
+            violet: "#7c3aed",
+            amber: "#f59e0b",
+            rose: "#e11d48",
+          };
+          var DEFAULT_ACCENT = "#18181b";
+          var DARK_BG = "#09090b";
+          var LIGHT_BG = "#ffffff";
+
+          // === 1. Dark / Light Mode ===
+          var stored = localStorage.getItem(THEME_KEY);
+          var systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var isDark = stored === "dark" || (!stored && systemDark) || (stored === "system" && systemDark);
+
+          var root = document.documentElement;
+          if (isDark) {
+            root.classList.add("dark");
+            root.classList.remove("light");
+          } else {
+            root.classList.remove("dark");
+            root.classList.add("light");
+          }
+          root.style.backgroundColor = isDark ? DARK_BG : LIGHT_BG;
+          root.style.colorScheme = isDark ? "dark" : "light";
+          root.setAttribute("data-theme", isDark ? "dark" : "light");
+
+          // === 2. Accent Color ===
+          var accentStored = localStorage.getItem(ACCENT_PRESET_KEY);
+          var accentCustom = localStorage.getItem(ACCENT_CUSTOM_KEY);
+          var accent;
+          if (accentStored === "custom" && accentCustom) {
+            accent = accentCustom;
+          } else if (accentStored && ACCENT_PRESETS[accentStored]) {
+            accent = ACCENT_PRESETS[accentStored];
+          } else {
+            accent = DEFAULT_ACCENT;
+          }
+          root.style.setProperty("--theme-primary", accent);
+          root.style.setProperty("--primary", accent);
+          root.style.setProperty("--ring", accent);
+        } catch (_) {
+          /* localStorage / matchMedia tidak tersedia — abaikan */
+        }
+      })();
+    </script>
+
+    <!--
+      Fallback stylesheet — pengaman kalau Tailwind CSS belum sempat
+      ter-load/ter-apply saat first paint.
+    -->
+    <style>
+      html.dark,
+      html.dark body {
+        background-color: #09090b !important;
+        color-scheme: dark;
+      }
+      html:not(.dark),
+      html:not(.dark) body {
+        background-color: #ffffff;
+        color-scheme: light;
+      }
+    </style>
+  </head>
+  <body class="bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
