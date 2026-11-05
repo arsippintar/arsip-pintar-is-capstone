@@ -1,0 +1,93 @@
+# ==========================================
+# 1. Compressed Files / Archives
+# ==========================================
+*.zip
+*.tar.gz
+*.rar
+*.7z
+arsip-pintar-extension*.zip
+extension.zip
+!frontend/public/arsip-pintar-extension.zip
+
+# ==========================================
+# 2. Python & Machine Learning (Backend & Models)
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+.venv/
+
+# Large Model Binaries & Weights (IndoBERT/ONNX/PyTorch)
+*.onnx
+*.onnx.data
+models/
+catatan/
+models/*.bin
+models/*.onnx
+models/*.pt
+models/*.pth
+models/*.safetensors
+# Catatan: Jika ingin menyertakan folder models tetapi mengabaikan file bobot berat:
+!models/.gitkeep
+
+# ==========================================
+# 3. Node.js & React Frontend
+# ==========================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-debug.log*
+
+# Frontend Build Outputs
+frontend/dist/
+frontend/build/
+*.tsbuildinfo
+
+# ==========================================
+# 4. Environment Variables & Secrets (CRITICAL)
+# ==========================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+
+# ==========================================
+# 5. Local Storage & Temporary Media Files
+# ==========================================
+# Media / Uploaded files (MinIO / Local Mock uploads)
+media/
+uploads/
+temp/
+*.log
+
+# ==========================================
+# 6. IDEs & Operating System Files
+# ==========================================
+.DS_Store
+Thumbs.db
+.vscode/
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# ==========================================
+# 7. Documentation / Personal Notes (Opsional)
+# ==========================================
+# Hapus tanda '#' di bawah jika catatan internal tidak ingin dimasukkan ke repo
+catatan
+catatan-prd.md
