@@ -1,0 +1,52 @@
+# Backend ignores — supaya context Build sekecil mungkin & tidak bocor
+# file lokal (venv, secrets, cache) ke dalam image.
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtualenv yang dibuat lokal (image build venv sendiri)
+venv/
+.venv/
+env/
+
+# Alembic cache & pyc
+alembic/versions/__pycache__/
+
+# Secrets & runtime env
+.env
+.env.local
+.env.*.local
+
+# Test & cache
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+.coverage.*
+.tox/
+*.egg-info/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Dokumentasi lokal (tidak perlu di image)
+catatan/
+catatan.md
+media.py
+minio_client.py
