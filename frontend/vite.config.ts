@@ -21,7 +21,9 @@ export default defineConfig({
     host: true,
     allowedHosts: [
       'arsip-mhs.sinflab.my.id',
+      'demo-arsip-mhs.sinflab.my.id',
       'www.arsip-mhs.sinflab.my.id',
+      'arsippintar.azizlab.my.id',
       'localhost',
       '127.0.0.1',
     ],
