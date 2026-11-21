@@ -17,7 +17,7 @@ export interface ColorPreset {
 
 /** Daftar preset. Harus sinkron dengan inline script di index.html. */
 export const PRESETS: ColorPreset[] = [
-  { id: "zinc", name: "Zinc", color: "#18181b" },
+  { id: "zinc", name: "Zinc", color: "#66667A" },
   { id: "blue", name: "Blue", color: "#2563eb" },
   { id: "emerald", name: "Emerald", color: "#16a34a" },
   { id: "violet", name: "Violet", color: "#7c3aed" },
@@ -28,7 +28,7 @@ export const PRESETS: ColorPreset[] = [
 const PRESET_KEY = "onegate-theme-preset"
 const CUSTOM_KEY = "onegate-custom-primary"
 const DEFAULT_PRESET = "zinc"
-const DEFAULT_HEX = "#18181b"
+const DEFAULT_HEX = "#66667A"
 
 function readStored(): { preset: string; customHex: string } {
   if (typeof window === "undefined") {
