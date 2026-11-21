@@ -12,6 +12,7 @@ extension.zip
 # ==========================================
 # 2. Python & Machine Learning (Backend & Models)
 # ==========================================
+backend/.coverage
 __pycache__/
 *.py[cod]
 *$py.class
