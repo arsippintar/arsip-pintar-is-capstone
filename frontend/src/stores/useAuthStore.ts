@@ -1,8 +1,9 @@
 /**
  * useAuthStore — auth state FE, BERSIH dari token.
  *
- * Backend menyimpan token di FE-managed cookie (lihat client.ts). Store ini
- * mengelola:
+ * Backend SINF tidak menyetel HttpOnly cookie. Setelah login, FE menyalin
+ * access_token & refresh_token ke FE-managed cookie (lihat client.ts dan
+ * api.service.ts). Store ini mengelola:
  *
  *  - `user`           : AuthUser akun yang sedang aktif (untuk UI).
  *  - `savedAccounts`  : daftar akun yang pernah login di browser ini
@@ -11,7 +12,16 @@
  *  - `active_account_id` (cookie): penanda akun aktif untuk sinkronisasi
  *                       lintas tab. FE-managed, NON-HttpOnly.
  *
- * Token (onegate_at, onegate_rt) juga FE-managed cookie (NON-HttpOnly).
+ * Token sendiri (arsip_at, arsip_rt) juga di FE-managed cookie
+ * (NON-HttpOnly). Untuk produksi, idealnya backend menyetel HttpOnly
+ * cookie — sampai itu tersedia, trade-off-nya: XSS bisa membaca token.
+ *
+ * ## Multi-account switching
+ *
+ * Backend belum menyediakan endpoint switch-account. Untuk sementara,
+ * fitur "Ganti Akun Terdaftar" mengarahkan user ke /login?switchTo=...
+ * (lihat Sidebar). switchActiveAccount hanya menulis ulang cookie
+ * active_account_id untuk konsistensi UI.
  */
 
 import { useCallback, useEffect, useState } from "react"
@@ -50,14 +60,17 @@ function loadSavedAccounts(): AuthUser[] {
   return Array.isArray(raw) ? raw : []
 }
 
+// Cookie name hanya boleh mengandung alfanumerik, dash, underscore —
+// sanitize untuk mencegah injection via localStorage yang compromised.
 function sanitizeAccountID(id: string): string {
-  return (id ?? "").replace(/[^a-zA-Z0-9_-]/g, "")
+  return id.replace(/[^a-zA-Z0-9_-]/g, "")
 }
 
 function setActiveAccountCookie(accountID: string): void {
   if (typeof document === "undefined") return
   const safe = sanitizeAccountID(accountID)
   if (!safe) return
+  // 7 hari = sama dengan refresh lifetime backend.
   const maxAge = 7 * 24 * 60 * 60
   document.cookie = `${ACTIVE_ACCOUNT_COOKIE}=${safe}; Path=/; Max-Age=${maxAge}; SameSite=Lax`
 }
@@ -79,6 +92,7 @@ export function useAuthStore() {
     persistJson(SAVED_KEY, savedAccounts)
   }, [savedAccounts])
 
+  // Set akun aktif + otomatis masuk ke daftar saved (dedup by id, paling baru di depan).
   const setCurrentUser = useCallback((u: AuthUser) => {
     setUser(u)
     setSavedAccounts((prev) => {
@@ -103,12 +117,20 @@ export function useAuthStore() {
     authBroadcaster.publish({ type: "switchAccount", userId: u.id, ts: Date.now() })
   }, [])
 
-  const clear = useCallback(() => {
+  /**
+   * Dipakai saat logout — HANYA hapus akun aktif dari state, JANGAN hapus
+   * savedAccounts (supaya user bisa switch balik tanpa registrasi).
+   * Juga bersihkan token cookies (FE-managed) supaya interceptor tidak
+   * mencoba refresh yang sudah tidak ada.
+   */
+  const clear = useCallback((shouldBroadcast = true) => {
     setUser(null)
     clearActiveAccountCookie()
     clearCookie(AUTH_COOKIE.accessToken)
     clearCookie(AUTH_COOKIE.refreshToken)
-    authBroadcaster.publish({ type: "logout", ts: Date.now() })
+    if (shouldBroadcast) {
+      authBroadcaster.publish({ type: "logout", ts: Date.now() })
+    }
   }, [])
 
   const switchActiveAccount = useCallback((accountID: string) => {

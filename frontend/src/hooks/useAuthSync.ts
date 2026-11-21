@@ -26,7 +26,7 @@ export function useAuthSync() {
         // Tab lain sudah logout — kosongkan state auth lokal.
         // Cuma hapus cache auth (bukan qc.clear() yang wipe semua query
         // seperti faculties/labs yang global & aman di-share antar akun).
-        clear()
+        clear(false)
         qc.removeQueries({ queryKey: qkAuth.me })
       } else if (event.type === "login" || event.type === "switchAccount") {
         // Tab lain baru saja login / ganti akun. invalidate useMe agar
