@@ -3,7 +3,6 @@ import {
   LayoutDashboard,
   FilePlus2,
   FileText,
-  Search,
   KeyRound,
   HardDrive,
   Tags,
