@@ -26,9 +26,12 @@ export function blobTabPattern(blobUrl) {
  */
 export async function readBlobFromPage(blobUrl, maxBytes = 10 * 1024 * 1024) {
   const pattern = blobTabPattern(blobUrl)
-  if (!pattern) return null
 
-  const tabs = await chrome.tabs.query({ url: pattern })
+  // Jika origin-nya "null" (blob:null/...), fallback cari di tab aktif terakhir
+  const tabs = pattern
+    ? await chrome.tabs.query({ url: pattern })
+    : await chrome.tabs.query({ active: true, lastFocusedWindow: true })
+
   for (const tab of tabs) {
     let results
     try {
@@ -39,7 +42,7 @@ export async function readBlobFromPage(blobUrl, maxBytes = 10 * 1024 * 1024) {
         args: [blobUrl, maxBytes],
       })
     } catch (_) {
-      continue // tab discarded / tidak bisa di-inject
+      continue
     }
     for (const r of results || []) {
       const p = r.result

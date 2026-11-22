@@ -56,6 +56,7 @@ chrome.downloads.onCreated.addListener((item) => {
   pendingDownloads.set(String(item.id), {
     id: item.id,
     url: item.finalUrl || item.url,
+    referrer: item.referrer || "",
     filename: basename,
     mimeType: item.mime,
     bytesTotal: item.fileSize ?? item.totalBytes ?? 0,
@@ -66,9 +67,24 @@ chrome.downloads.onCreated.addListener((item) => {
 chrome.downloads.onChanged.addListener(async (delta) => {
   if (!delta.state || delta.state.current !== "complete") return
   const id = String(delta.id)
-  const meta = pendingDownloads.get(id)
-  if (!meta) return
+  let meta = pendingDownloads.get(id)
   pendingDownloads.delete(id)
+
+  // <-- TAMBAHKAN FALLBACK INI (jika Service Worker sempat restart saat download)
+  if (!meta) {
+    const [item] = await chrome.downloads.search({ id: delta.id })
+    if (!item) return
+    const rawFilename = item.filename || ""
+    meta = {
+      id: item.id,
+      url: item.finalUrl || item.url,
+      referrer: item.referrer || "",
+      filename: rawFilename.split(/[\\/]/).pop() || rawFilename,
+      mimeType: item.mime,
+      bytesTotal: item.fileSize ?? item.totalBytes ?? 0,
+      startTs: Date.now(),
+    }
+  }
 
   // Off-load ke worker agar listener tidak blocking.
   handleCompletedDownload(meta).catch((err) => {
@@ -176,8 +192,8 @@ async function handleCompletedDownload(meta) {
   }
 
   // ── Filter ─────────────────────────────────────────────────────────
-  if (shouldSkipUrl(meta.url)) {
-    console.log("[EXT] skip: non-http url", meta.url)
+  if (shouldSkipUrl(meta.url, cfg.backendBaseUrl, meta.referrer)) {
+    console.log("[EXT] skip: internal/self or null-origin blob url", meta.url, meta.referrer)
     return
   }
 
@@ -212,53 +228,51 @@ async function handleCompletedDownload(meta) {
   }
 
   // ── Fetch → Blob ───────────────────────────────────────────────────
+  // ── Fetch → Blob ───────────────────────────────────────────────────
   let blob
   const tFetchStart = Date.now()
   try {
-    // "include" supaya cookie sesi browser ikut dikirim.
-    // Portal kampus / LMS / SIAKAD butuh cookie agar tidak redirect ke login.
-    // Google Drive pakai signed URL jadi tidak terpengaruh.
-    const res = await fetch(meta.url, { credentials: "include" })
-    if (!res.ok) {
-      throw new Error(`Fetch HTTP ${res.status}`)
-    }
-
-    // Selalu coba ambil Content-Type dari response — lebih akurat dari
-    // item.mime di onCreated (sering kosong atau octet-stream).
-    const ct = res.headers.get("content-type")
-    if (ct) {
-      const ctClean = ct.split(";")[0].trim().toLowerCase()
-      if (ctClean && ctClean !== meta.mimeType) {
-        console.log("[EXT] mime override: %s → %s", meta.mimeType, ctClean)
-        meta.mimeType = ctClean
+    if (isBlobUrl(meta.url)) {
+      // <-- LANGSUNG AMBIL DARI TAB (tanpa fetch() yang pasti gagal di Service Worker)
+      blob = await readBlobFromPage(meta.url, MAX_FILE_SIZE_BYTES)
+      if (!blob) throw new Error("Blob tidak ditemukan di tab (sudah di-revoke?)")
+    } else {
+      const res = await fetch(meta.url, { credentials: "include" })
+      if (!res.ok) {
+        throw new Error(`Fetch HTTP ${res.status}`)
       }
-    }
 
-    // Perbaiki filename jika perlu: cek Content-Disposition dulu,
-    // lalu fallback ke nama dari URL, baru pakai apa yang ada.
-    if (needsBetterFilename(meta.filename, meta.mimeType)) {
-      // 1. Content-Disposition (sumber paling akurat)
-      const cdName = parseFilenameFromContentDisposition(
-        res.headers.get("content-disposition"),
-      )
-      if (cdName) {
-        console.log("[EXT] filename override (CD): %s → %s", meta.filename, cdName)
-        meta.filename = cdName
-      } else {
-        // 2. Coba ambil dari path URL (setelah query string dibuang)
-        try {
-          const urlPath = new URL(meta.url).pathname
-          const urlBase = urlPath.split("/").pop()
-          const urlDecoded = decodeURIComponent(urlBase || "")
-          if (urlDecoded && /\.(pdf|png|jpe?g|gif|webp|bmp|tiff)$/i.test(urlDecoded)) {
-            console.log("[EXT] filename override (URL): %s → %s", meta.filename, urlDecoded)
-            meta.filename = urlDecoded
-          }
-        } catch (_) { /* URL tidak valid, abaikan */ }
+      const ct = res.headers.get("content-type")
+      if (ct) {
+        const ctClean = ct.split(";")[0].trim().toLowerCase()
+        if (ctClean && ctClean !== meta.mimeType) {
+          console.log("[EXT] mime override: %s → %s", meta.mimeType, ctClean)
+          meta.mimeType = ctClean
+        }
       }
-    }
 
-    blob = await res.blob()
+      if (needsBetterFilename(meta.filename, meta.mimeType)) {
+        const cdName = parseFilenameFromContentDisposition(
+          res.headers.get("content-disposition"),
+        )
+        if (cdName) {
+          console.log("[EXT] filename override (CD): %s → %s", meta.filename, cdName)
+          meta.filename = cdName
+        } else {
+          try {
+            const urlPath = new URL(meta.url).pathname
+            const urlBase = urlPath.split("/").pop()
+            const urlDecoded = decodeURIComponent(urlBase || "")
+            if (urlDecoded && /\.(pdf|png|jpe?g|gif|webp|bmp|tiff)$/i.test(urlDecoded)) {
+              console.log("[EXT] filename override (URL): %s → %s", meta.filename, urlDecoded)
+              meta.filename = urlDecoded
+            }
+          } catch (_) { /* URL tidak valid, abaikan */ }
+        }
+      }
+
+      blob = await res.blob()
+    }
   } catch (err) {
     console.warn(
       "[EXT] fetch failed in %ss url=%s err=%s",
@@ -267,7 +281,6 @@ async function handleCompletedDownload(meta) {
       err.message,
     )
     try {
-      // Blob URL (WhatsApp/Telegram) → ambil dari tab; URL biasa → Chrome downloads.
       blob = isBlobUrl(meta.url)
         ? await readBlobFromPage(meta.url, MAX_FILE_SIZE_BYTES)
         : await getBlobFromDownloadId(meta.id)
@@ -279,7 +292,7 @@ async function handleCompletedDownload(meta) {
           filename: meta.filename,
           url: meta.url,
           status: "failed",
-          reason: `fetch: ${err.message}`,
+          reason: `Gagal mengunduh file dari browser: ${err.message}`,
           ts: Date.now(),
         },
         "failed",
@@ -432,11 +445,9 @@ async function handleCompletedDownload(meta) {
 
   // ── Hasil upload ───────────────────────────────────────────────────
   if (result.accepted) {
-    // Backend kasih dokumen yang tersimpan.
     const doc = result.dokumen
-    // Final label: jika AI yakin (>= threshold) → label_nama terisi.
-    // Jika PERLU_TINJAUAN → label_nama NULL, fallback ke prediksi.
-    const finalLabel = doc?.label_nama || doc?.label_nama_prediksi || "Tersimpan"
+    // Perbaikan: gunakan label_prediksi_nama sesuai schema DokumenOut backend
+    const finalLabel = doc?.label_nama || doc?.label_prediksi_nama || "Tersimpan"
     const confPct = doc?.ocr_akurasi != null
       ? `${Math.round(doc.ocr_akurasi * 100)}%`
       : null
@@ -479,26 +490,41 @@ async function handleCompletedDownload(meta) {
       })
     }
   } else {
-    // PRD: silent ignore — AI menolak sebagai non-akademik.
-    // Catat saja ke stats tanpa munculkan UI apa-apa ke user.
+    // Pisahkan antara penolakan aturan/AI (ignored) dan kendala teknis (failed)
+    const reasonText = result.reason || "Dokumen tidak termasuk kategori akademik."
+    const isTechnicalFailure = /waktu pemrosesan|penyimpanan server|mengompresi/i.test(reasonText)
+    const entryStatus = isTechnicalFailure ? "failed" : "ignored"
+
     console.log(
-      "[EXT] upload silent-ignore in %ss  reason=%s",
+      "[EXT] upload %s in %ss  reason=%s",
+      entryStatus,
       (uploadMs / 1000).toFixed(2),
-      result.reason,
+      reasonText,
     )
     await recordUpload(
       {
         filename: meta.filename,
         url: meta.url,
-        status: "ignored",
-        reason: result.reason || "non-akademik",
+        status: entryStatus,
+        reason: reasonText,
         ts: Date.now(),
       },
-      "ignored",
+      entryStatus,
     )
-    // Tutup toast "Memproses" supaya tidak nyangkut selamanya.
+
     if (cfg.showNotifications) {
-      notifyTabOverlay({ id: taskId, status: "ignored" })
+      if (isTechnicalFailure) {
+        notify("Arsip Gagal", `${meta.filename} — ${reasonText}`, "err")
+        notifyTabOverlay({
+          id: taskId,
+          filename: meta.filename,
+          status: "failed",
+          message: reasonText,
+        })
+      } else {
+        // Tutup toast "Memproses" diam-diam untuk dokumen yang diabaikan
+        notifyTabOverlay({ id: taskId, status: "ignored" })
+      }
     }
   }
 

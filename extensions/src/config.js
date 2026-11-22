@@ -91,11 +91,37 @@ export const MAX_RECENT_UPLOADS = 30
  * Tentukan apakah URL download harus di-skip tanpa dilihat isinya.
  * Dipakai sebelum fetch supaya tidak buang request.
  */
-export function shouldSkipUrl(rawUrl) {
+export function shouldSkipUrl(rawUrl, backendBaseUrl = DEFAULT_BACKEND_BASE_URL, referrer = "") {
   if (!rawUrl) return true
   for (const re of SKIP_URL_PATTERNS) {
     if (re.test(rawUrl)) return true
   }
+
+  let appOrigin = ""
+  try {
+    appOrigin = new URL(backendBaseUrl).origin
+  } catch (_) {}
+
+  // 1. Cek apakah referrer (halaman asal klik download, misal web Arsip Pintar atau MinIO)
+  // berasal dari aplikasi kita sendiri.
+  if (referrer && appOrigin) {
+    try {
+      if (new URL(referrer).origin === appOrigin) return true
+    } catch (_) {}
+  }
+
+  // 2. Cek URL download langsung maupun blob:<origin>/...
+  try {
+    const cleanUrl = rawUrl.startsWith("blob:") ? rawUrl.slice("blob:".length) : rawUrl
+    // Jika blob:null/... dan berasal dari tab aplikasi kita (atau tanpa origin jelas dari internal)
+    if (rawUrl.startsWith("blob:null/")) {
+      // Jika tidak ada referrer eksternal, atau referrer adalah appOrigin, skip
+      if (!referrer || (appOrigin && referrer.startsWith(appOrigin))) return true
+    }
+    const downloadOrigin = new URL(cleanUrl).origin
+    if (appOrigin && downloadOrigin === appOrigin) return true
+  } catch (_) {}
+
   return false
 }
 

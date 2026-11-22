@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Arsip Pintar - Auto Archive",
   "short_name": "Arsip Pintar",
-  "version": "1.0.6",
+  "version": "1.0.10",
   "description": "Zero-click archiving: otomatis tangkap, OCR, klasifikasikan, dan arsipkan dokumen akademik (KRS, KHS, Sertifikat, Transkrip) ke Arsip Pintar saat Anda mengunduh file dari browser.",
   "author": "IS Capstone 2026",
   "minimum_chrome_version": "116",
