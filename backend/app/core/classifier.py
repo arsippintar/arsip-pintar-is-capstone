@@ -42,6 +42,102 @@ def _get_tokenizer():
 # Index urutan ini HARUS cocok dengan urutan kelas saat model dilatih.
 LABELS: list[str] = ["KRS", "KHS", "Transkrip", "Sertifikat"]
 
+# Tambahkan konstanta keyword ini di bagian atas app/core/classifier.py (di bawah LABELS)
+CATEGORY_KEYWORDS: dict[str, list[str]] = {
+    "KRS": [
+        "kartu rencana studi",
+        "rencana studi",
+        "krs",
+        "sks yang diambil",
+        "mata kuliah yang ditempuh",
+    ],
+    "KHS": [
+        "kartu hasil studi",
+        "hasil studi",
+        "khs",
+        "indeks prestasi semester",
+        "ips",
+        "nilai semester",
+    ],
+    "Transkrip": [
+        "transkrip nilai",
+        "transkrip akademik",
+        "transkrip sementara",
+        "transkrip",
+        "indeks prestasi kumulatif",
+        "ipk",
+    ],
+    "Sertifikat": [
+        "sertifikat",
+        "certificate",
+        "piagam",
+        "diberikan kepada",
+        "telah mengikuti",
+        "workshop",
+        "pelatihan",
+        "bimbingan teknis",
+        "bimtek",
+        "seminar",
+    ],
+}
+
+
+def _verify_and_refine_with_keywords(
+    text: str,
+    model_label: Optional[str],
+    model_confidence: float,
+) -> ClassificationResult:
+    """Lapis verifikasi kedua berbasis keyword OCR setelah inferensi model.
+
+    - Jika teks OCR tidak mengandung keyword dari 4 kategori akademik,
+      tolak sebagai bukan dokumen akademik (is_valid=False).
+    - Jika mengandung keyword tapi prediksi model salah kelas, koreksi
+      label mengikuti keyword yang cocok.
+    """
+    t = (text or "").lower()
+    matched_labels: list[str] = []
+
+    for category, keywords in CATEGORY_KEYWORDS.items():
+        if any(kw in t for kw in keywords):
+            matched_labels.append(category)
+
+    # Tidak ada satupun keyword dari KRS / KHS / Transkrip / Sertifikat
+    if not matched_labels:
+        logger.info(
+            "Keyword guard: ditolak (tidak ada keyword akademik). Prediksi awal model=%s (%.2f)",
+            model_label,
+            model_confidence,
+        )
+        return ClassificationResult(
+            label="Lainnya",
+            confidence=round(model_confidence, 4),
+            is_valid=False,
+        )
+
+    # Prediksi model cocok dengan salah satu keyword yang ditemukan di teks OCR
+    if model_label in matched_labels:
+        return ClassificationResult(
+            label=model_label,
+            confidence=round(model_confidence, 4),
+            is_valid=True,
+        )
+
+    # Model salah tebak kelas, koreksi menggunakan kategori keyword pertama yang cocok
+    corrected_label = matched_labels[0]
+    logger.info(
+        "Keyword guard: koreksi label model '%s' (%.2f) -> '%s' berdasarkan kecocokan teks OCR",
+        model_label,
+        model_confidence,
+        corrected_label,
+    )
+    # Gunakan confidence moderat (mis. 0.75 atau sesuai threshold) agar tetap valid
+    refined_conf = max(round(model_confidence, 4), settings.CLASSIFIER_CONFIDENCE_THRESHOLD)
+    return ClassificationResult(
+        label=corrected_label,
+        confidence=refined_conf,
+        is_valid=True,
+    )
+
 
 @dataclass
 class ClassificationResult:
@@ -134,11 +230,8 @@ def _features(text: str) -> np.ndarray:
 
 
 async def classify_document(text: str) -> ClassificationResult:
-    """Klasifikasikan teks OCR menjadi label akademik.
-
-    Aman dipanggil dari RAM-First engine: kalau model ONNX gagal di-load
-    (mis. file ``model.onnx.data`` belum ada), classifier fallback ke
-    heuristik kata kunci sehingga sistem tetap bisa memproses dokumen."""
+    """Klasifikasikan teks OCR menjadi label akademik dengan pengecekan berlapis
+    (IndoBERT ONNX + Verifikasi Keyword OCR)."""
     session = _load_session()
     if session is not None:
         try:
@@ -151,32 +244,25 @@ async def classify_document(text: str) -> ClassificationResult:
                 return_tensors="np",
             )
 
-            # Buat dictionary persis sesuai input ONNX: input_ids & attention_mask
             feed = {
                 "input_ids": tokens["input_ids"].astype(np.int64),
                 "attention_mask": tokens["attention_mask"].astype(np.int64),
             }
 
-            # Jalankan inferensi ONNX
             outputs = session.run(None, feed)
-            logits = outputs[0][0]  # Ambil logits dimensi pertama
+            logits = outputs[0][0]
 
-            # Hitung probabilitas menggunakan softmax
             exp_logits = np.exp(logits - np.max(logits))
             probs = exp_logits / np.sum(exp_logits)
 
             idx = int(np.argmax(probs))
             confidence = float(probs[idx])
-            
-            # Map index ke nama label (sesuaikan urutan list label Anda)
+
             labels = ["KRS", "KHS", "Transkrip", "Sertifikat"]
             label_name = labels[idx] if idx < len(labels) else None
 
-            return ClassificationResult(
-                label=label_name,
-                confidence=round(confidence, 4),
-                is_valid=True,
-            )
+            # Pengecekan berlapis: verifikasi hasil model dengan keyword teks OCR
+            return _verify_and_refine_with_keywords(text, label_name, confidence)
 
         except Exception:
             logger.exception("Inferensi klasifikasi gagal, fallback ke heuristik")
