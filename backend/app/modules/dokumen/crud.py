@@ -16,8 +16,43 @@ from sqlalchemy.orm import selectinload
 
 from app.core.security import hash_api_key, hash_otp
 from app.modules.dokumen import models as m
+from app.core.minio import delete_object
 
+async def hard_delete_dokumen(
+    db: AsyncSession,
+    dokumen_id: uuid.UUID,
+    user_id: uuid.UUID,
+) -> bool:
+    # 1. Ambil dokumen milik user
+    stmt = select(Dokumen).where(
+        Dokumen.id == dokumen_id,
+        Dokumen.user_id == user_id,
+    )
+    res = await db.execute(stmt)
+    dokumen = res.scalar_one_or_none()
+    if not dokumen:
+        return False
 
+    object_key = dokumen.minio_object_key
+    freed_bytes = dokumen.ukuran_byte_kompresi or dokumen.ukuran_byte_asli or 0
+
+    # 2. Hapus file fisik di MinIO terlebih dahulu
+    if object_key:
+        await delete_object(object_key)
+
+    # 3. Kembalikan kuota penyimpanan user (pastikan tidak negatif)
+    user_res = await db.execute(select(User).where(User.id == user_id))
+    user = user_res.scalar_one_or_none()
+    if user and freed_bytes > 0:
+        user.penyimpanan_terpakai_byte = max(
+            0, (user.penyimpanan_terpakai_byte or 0) - freed_bytes
+        )
+
+    # 4. Hapus permanen dari PostgreSQL (beserta relasi cascade jika ada)
+    await db.delete(dokumen)
+    await db.commit()
+    return True
+    
 # ── Labels ────────────────────────────────────────────────────────────────
 async def get_or_create_label(db: AsyncSession, nama_label: str) -> m.Label:
     res = await db.execute(select(m.Label).where(m.Label.nama_label == nama_label))

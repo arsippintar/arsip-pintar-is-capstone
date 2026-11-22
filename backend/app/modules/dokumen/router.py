@@ -192,7 +192,26 @@ class ApiKeyOut(BaseModel):
     plain_key: str  # hanya dikembalikan SEKALI saat generate
     created_at: str
 
+@router.delete("/{dokumen_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def hapus_dokumen_permanen(
+    dokumen_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        deleted = await crud.hard_delete_dokumen(db, dokumen_id, current_user.id)
+    except MinioUnavailable as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Gagal menghapus file dari penyimpanan server: {exc}",
+        ) from exc
 
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Dokumen tidak ditemukan.",
+        )
+        
 @router.post("/auth/register", status_code=status.HTTP_201_CREATED)
 async def register(payload: RegisterIn, db: AsyncSession = Depends(get_db)):
     existing = await repo.get_user_by_email(db, payload.email)
