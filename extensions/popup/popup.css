@@ -1,115 +1,39 @@
-/* Popup stylesheet — Vercel design tokens, vanilla CSS.
+/* Popup stylesheet — Soft Off-White (Tidak Silau) & High Contrast Text.
    Popup Chrome dibatasi 800x600 px, layout fixed-width 360px. */
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-  --card: #f7f7f7;
-  --card-foreground: #171717;
-  --popover: #f7f7f7;
-  --popover-foreground: #171717;
-  --primary: #171717;
-  --primary-foreground: #ffffff;
-  --secondary: #d0d0d0;
-  --secondary-foreground: #0a0a0a;
-  --muted: #f2f2f2;
-  --muted-foreground: #6a6a6a;
-  --accent: #171717;
-  --accent-foreground: #ffffff;
+  /* Latar belakang putih lembut (off-white) agar tidak silau */
+  --background: #fafafa;
+  --foreground: #111827;
+  --card: #f3f4f6;
+  --card-foreground: #111827;
+  --popover: #f3f4f6;
+  --popover-foreground: #111827;
+  --primary: #18181b;
+  --primary-foreground: #fafafa;
+  --secondary: #e5e7eb;
+  --secondary-foreground: #111827;
+  --muted: #eef0f3;
+  --muted-foreground: #4b5563; /* Kontras tinggi untuk teks sekunder */
+  --accent: #18181b;
+  --accent-foreground: #fafafa;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  --border: #dfdfdf;
-  --input: #dfdfdf;
-  --ring: #171717;
-  --sidebar: #f4f4f4;
-  --sidebar-foreground: #171717;
-  --sidebar-primary: #171717;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #171717;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #dfdfdf;
-  --sidebar-ring: #171717;
+  --border: #e2e4e9;
+  --input: #d1d5db;
+  --ring: #18181b;
+  --sidebar: #f3f4f6;
+  --sidebar-foreground: #111827;
 
-  /* semantic aliases kept for backward compat */
+  /* Semantic aliases */
   --bg: var(--background);
   --fg: var(--foreground);
   --surface: var(--card);
   --hover: var(--muted);
-  --ok: #16a34a;
-  --warn: #d97706;
-  --err: var(--destructive);
+  --ok: #15803d;
+  --warn: #b45309;
+  --err: #b91c1c;
   --radius: 8px;
-}
-
-.dark {
-  --background: #171715;
-    --foreground: #f5f5f4;
-    --card: #232321;
-    --card-foreground: #f5f5f4;
-    --popover: #232321;
-    --popover-foreground: #f5f5f4;
-    --primary: #535353;
-    --primary-foreground: #ffffff;
-    --secondary: #2d2d2b;
-    --secondary-foreground: #ffffff;
-    --muted: #292927;
-    --muted-foreground: #939392;
-    --accent: #7b7b7b;
-    --accent-foreground: #0a0a0a;
-    --destructive: #ef4444;
-    --destructive-foreground: #0a0a0a;
-    --border: #3c3c3a;
-    --input: #3c3c3a;
-    --ring: #7b7b7b;
-    --sidebar: #20201e;
-    --sidebar-foreground: #f5f5f4;
-    --sidebar-primary: #535353;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #7b7b7b;
-    --sidebar-accent-foreground: #0a0a0a;
-    --sidebar-border: #3c3c3a;
-    --sidebar-ring: #7b7b7b;
-
-    --bg: var(--background);
-    --fg: var(--foreground);
-    --surface: var(--card);
-    --hover: var(--muted);
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #171715;
-    --foreground: #f5f5f4;
-    --card: #232321;
-    --card-foreground: #f5f5f4;
-    --popover: #232321;
-    --popover-foreground: #f5f5f4;
-    --primary: #535353;
-    --primary-foreground: #ffffff;
-    --secondary: #2d2d2b;
-    --secondary-foreground: #ffffff;
-    --muted: #292927;
-    --muted-foreground: #939392;
-    --accent: #7b7b7b;
-    --accent-foreground: #0a0a0a;
-    --destructive: #ef4444;
-    --destructive-foreground: #0a0a0a;
-    --border: #3c3c3a;
-    --input: #3c3c3a;
-    --ring: #7b7b7b;
-    --sidebar: #20201e;
-    --sidebar-foreground: #f5f5f4;
-    --sidebar-primary: #535353;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #7b7b7b;
-    --sidebar-accent-foreground: #0a0a0a;
-    --sidebar-border: #3c3c3a;
-    --sidebar-ring: #7b7b7b;
-
-    --bg: var(--background);
-    --fg: var(--foreground);
-    --surface: var(--card);
-    --hover: var(--muted);
-  }
 }
 
 * {
@@ -128,6 +52,7 @@ body {
     Cantarell, sans-serif;
   font-size: 13px;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 .ap-root {
@@ -165,7 +90,8 @@ body {
 }
 
 .ap-subtitle {
-  font-size: 11px;
+  font-size: 11.5px;
+  font-weight: 500;
   color: var(--muted-foreground);
   white-space: nowrap;
   overflow: hidden;
@@ -176,21 +102,21 @@ body {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--secondary);
+  background: #9ca3af;
   flex-shrink: 0;
   transition: background 200ms;
 }
 
 .ap-dot--ok {
-  background: var(--ok);
+  background: #16a34a;
 }
 
 .ap-dot--warn {
-  background: var(--warn);
+  background: #d97706;
 }
 
 .ap-dot--err {
-  background: var(--destructive);
+  background: #dc2626;
 }
 
 /* ─── New-upload toast ─────────────────────────────── */
@@ -199,8 +125,8 @@ body {
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
-  background: rgba(22, 163, 74, 0.06);
-  border-bottom: 1px solid rgba(22, 163, 74, 0.2);
+  background: #f0fdf4;
+  border-bottom: 1px solid #bbf7d0;
   animation: ap-toast-slide 220ms ease-out;
 }
 
@@ -213,8 +139,8 @@ body {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--ok);
-  color: #fff;
+  background: #16a34a;
+  color: #ffffff;
   font-size: 12px;
   font-weight: 700;
   display: flex;
@@ -229,13 +155,14 @@ body {
 
 .ap-toast-title {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ok);
 }
 
 .ap-toast-meta {
   font-size: 11px;
-  color: var(--muted-foreground);
+  font-weight: 500;
+  color: #1f2937;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -252,11 +179,11 @@ body {
   padding: 4px 6px;
   border-radius: 4px;
   font-family: inherit;
-  transition: background 120ms;
+  transition: background 120ms, color 120ms;
 }
 
 .ap-toast-close:hover {
-  background: var(--muted);
+  background: #dcfce7;
   color: var(--foreground);
 }
 
@@ -297,8 +224,9 @@ body {
 }
 
 .ap-stat-label {
-  font-size: 10px;
-  letter-spacing: 0.02em;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   color: var(--muted-foreground);
   margin-top: 2px;
 }
@@ -308,19 +236,19 @@ body {
 }
 
 .ap-stat--err .ap-stat-num {
-  color: var(--destructive);
+  color: var(--err);
 }
 
 /* ─── Empty / CTA ───────────────────────────────────── */
 .ap-empty-config {
   padding: 20px 16px;
   text-align: center;
-  background: var(--card);
+  background: var(--background);
 }
 
 .ap-info {
   font-size: 12px;
-  color: var(--muted-foreground);
+  color: #374151;
   margin-bottom: 14px;
   line-height: 1.6;
 }
@@ -329,6 +257,7 @@ body {
 .ap-section {
   padding: 12px 14px;
   border-bottom: 1px solid var(--border);
+  background: var(--background);
 }
 
 .ap-section-head {
@@ -339,9 +268,9 @@ body {
 }
 
 .ap-section-title {
-  font-size: 11px;
+  font-size: 11.5px;
   letter-spacing: 0.02em;
-  color: var(--muted-foreground);
+  color: #374151;
   font-weight: 600;
 }
 
@@ -357,7 +286,8 @@ body {
   gap: 8px;
   cursor: pointer;
   user-select: none;
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--foreground);
 }
 
@@ -378,11 +308,16 @@ body {
 .ap-recent li {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 8px 6px;
+  gap: 3px;
+  padding: 8px 8px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 11.5px;
+  border-bottom: 1px solid #f0f1f4;
   transition: background 100ms;
+}
+
+.ap-recent li:last-child {
+  border-bottom: none;
 }
 
 .ap-recent li:hover {
@@ -390,7 +325,7 @@ body {
 }
 
 .ap-recent-name {
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -400,7 +335,8 @@ body {
 
 .ap-recent-meta {
   color: var(--muted-foreground);
-  font-size: 10px;
+  font-size: 11px;
+  font-weight: 500;
   display: flex;
   gap: 6px;
   align-items: center;
@@ -410,24 +346,24 @@ body {
   display: inline-block;
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .ap-tag--archived {
-  background: rgba(22, 163, 74, 0.12);
-  color: #16a34a;
+  background: #dcfce7;
+  color: #15803d;
 }
 
 .ap-tag--ignored {
-  background: var(--muted);
-  color: var(--muted-foreground);
+  background: #e5e7eb;
+  color: #374151;
 }
 
 .ap-tag--failed {
-  background: rgba(220, 38, 38, 0.1);
-  color: var(--destructive);
+  background: #fee2e2;
+  color: #b91c1c;
 }
 
 /* ─── Buttons ───────────────────────────────────────── */
@@ -440,7 +376,7 @@ body {
   border-radius: 6px;
   border: 1px solid transparent;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   transition: background 120ms, border-color 120ms, opacity 120ms;
   font-family: inherit;
@@ -454,13 +390,13 @@ body {
 }
 
 .ap-btn--primary:hover {
-  opacity: 0.88;
+  opacity: 0.9;
 }
 
 .ap-btn--ghost {
-  background: transparent;
+  background: #ffffff;
   color: var(--foreground);
-  border-color: var(--border);
+  border-color: var(--input);
 }
 
 .ap-btn--ghost:hover {
@@ -471,7 +407,8 @@ body {
   background: none;
   border: none;
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: 11.5px;
+  font-weight: 500;
   cursor: pointer;
   font-family: inherit;
   padding: 0;

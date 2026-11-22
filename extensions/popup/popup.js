@@ -147,7 +147,7 @@ function renderRecent(items) {
   els.recentList.innerHTML = ""
   if (!items || items.length === 0) {
     const li = document.createElement("li")
-    li.style.color = "var(--muted)"
+    li.style.color = "var(--muted-foreground)"
     li.style.textAlign = "center"
     li.style.padding = "16px 6px"
     li.textContent = "Belum ada aktivitas"
@@ -159,22 +159,38 @@ function renderRecent(items) {
     const name = document.createElement("div")
     name.className = "ap-recent-name"
     name.textContent = it.filename || "(tanpa nama)"
+
     const meta = document.createElement("div")
     meta.className = "ap-recent-meta"
     const tag = document.createElement("span")
     tag.className = `ap-tag ap-tag--${it.status}`
     tag.textContent = statusLabel(it.status)
     meta.appendChild(tag)
+
     const ts = document.createElement("span")
     ts.textContent = formatRelative(it.ts)
     meta.appendChild(ts)
+
     if (it.label) {
       const lbl = document.createElement("span")
       lbl.textContent = `· ${it.label}`
       meta.appendChild(lbl)
     }
+
     li.appendChild(name)
     li.appendChild(meta)
+
+    // Tampilkan pesan alasan yang seragam dari backend jika diabaikan/gagal
+    if ((it.status === "ignored" || it.status === "failed") && it.reason) {
+      const reasonEl = document.createElement("div")
+      reasonEl.style.fontSize = "11px"
+      reasonEl.style.color = "var(--muted-foreground)"
+      reasonEl.style.marginTop = "3px"
+      reasonEl.style.lineHeight = "1.35"
+      reasonEl.textContent = it.reason
+      li.appendChild(reasonEl)
+    }
+
     els.recentList.appendChild(li)
   }
 }
