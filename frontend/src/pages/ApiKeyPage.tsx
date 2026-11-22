@@ -190,7 +190,7 @@ export default function ApiKeyPage() {
                   <li>Klik tombol <strong>Load unpacked</strong> (Muat yang belum dikemas) di bagian kiri atas.</li>
                   <li>Pilih folder hasil ekstrak ekstensi yang sudah Anda siapkan di langkah 1.</li>
                   <li>Buka pop-up ekstensi Arsip Pintar dari menu ekstensi browser, lalu <strong>masukkan API Key</strong> yang telah Anda buat di sebelah kiri.</li>
-                  <li>Note: Versi terbarui dari extension ialah 1.0.5</li>
+                  <li>Note: Versi terbarui dari extension ialah 1.0.10</li>
                 </ol>
               </div>
               <div className="mt-3 rounded-lg bg-amber-500/10 border border-amber-500/20 p-3 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
