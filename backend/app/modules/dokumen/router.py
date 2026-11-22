@@ -51,7 +51,12 @@ from sqlalchemy import select
 
 from app.modules.dokumen.utils import generate_nama_file_sistem
 from app.common.dependencies import CurrentUser, get_current_user, get_db, require_web_user
-from app.core.archive_engine import process_upload, upload_to_minio
+from app.core.archive_engine import (
+    get_rejection_message,
+    is_supported_file,
+    process_upload,
+    upload_to_minio,
+)
 from app.core.config import settings
 from app.core import status as status_mod
 from app.core.minio import (
@@ -427,39 +432,44 @@ async def upload_web(
     current: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """F-UPL-01: upload dari web form. Return 201 jika disimpan, 400 jika ditolak AI.
-
-    Pipeline status baru: setelah OCR + IndoBERT selesai, dokumen
-    masuk ``TERKLASIFIKASI`` kalau confidence >= threshold, atau
-    ``PERLU_TINJAUAN`` (label_final NULL) kalau di bawah threshold.
-    FE baca ``response.dokumen.status`` untuk navigasi.
-    """
+    """F-UPL-01: upload dari web form. Return 201 jika disimpan, HTTP error jika ditolak."""
     filename = file.filename or "file"
-    payload = await file.read()
 
-    if len(payload) == 0:
-        raise HTTPException(400, "File kosong")
-    if len(payload) > settings.MAX_FILE_SIZE_BYTES:
+    # 1. Validasi format file di awal sebelum membaca seluruh byte ke RAM
+    if not is_supported_file(file.content_type, filename):
         raise HTTPException(
-            413,
-            f"File melebihi batas {settings.MAX_FILE_SIZE_BYTES // (1024 * 1024)} MB",
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=get_rejection_message("unsupported_type"),
         )
 
-    # Quota check: baca user terbaru (mungkin di-update admin sejak token
-    # diterbitkan), tolak sebelum proses OCR/embedding yang boros CPU.
+    payload = await file.read()
+
+    # 2. Validasi ukuran file
+    if len(payload) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=get_rejection_message("empty"),
+        )
+    if len(payload) > settings.MAX_FILE_SIZE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=get_rejection_message("oversize"),
+        )
+
+    # 3. Validasi sisa kuota user
     user_uuid = uuid.UUID(current.user_id)
     user = await repo.get_user_by_id(db, user_uuid)
     if user and user.penyimpanan_terpakai_byte + len(payload) > user.kuota_penyimpanan_byte:
         used_mb = user.penyimpanan_terpakai_byte / (1024 * 1024)
         quota_mb = user.kuota_penyimpanan_byte / (1024 * 1024)
         raise HTTPException(
-            413,
-            f"Quota terlampaui: {used_mb:.1f} MB terpakai dari {quota_mb:.1f} MB. "
-            f"Hapus dokumen lama atau minta admin menambah kuota.",
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"{get_rejection_message('quota_exceeded')} ({used_mb:.1f} MB / {quota_mb:.1f} MB terpakai).",
         )
 
     await repo.ensure_default_labels(db)
 
+    # 4. Proses OCR + Klasifikasi AI + Kompresi di RAM
     result = await process_upload(
         payload=payload,
         file_name=filename,
@@ -468,25 +478,28 @@ async def upload_web(
     )
     if not result.stored:
         raise HTTPException(
-            400,
-            f"Dokumen ditolak: {result.rejection_reason} (label={result.label}, "
-            f"confidence={result.confidence:.2f})",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=get_rejection_message(result.rejection_reason),
         )
 
+    # 5. Upload ke MinIO
     try:
         await upload_to_minio(result, user_uuid)
-    except MinioUnavailable as exc:
+    except MinioUnavailable:
         logger.exception("MinIO upload gagal")
-        raise HTTPException(503, str(exc))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=get_rejection_message("storage_unavailable"),
+        )
 
-    # Keputusan TERKLASIFIKASI vs PERLU_TINJAUAN berdasar threshold.
+    # 6. Keputusan TERKLASIFIKASI vs PERLU_TINJAUAN berdasar threshold
     threshold = settings.CLASSIFIER_CONFIDENCE_THRESHOLD
     if result.confidence >= threshold:
         final_status = status_mod.TERKLASIFIKASI
         final_label_name = result.label
     else:
         final_status = status_mod.PERLU_TINJAUAN
-        final_label_name = None  # user pilih nanti dari halaman Upload
+        final_label_name = None
 
     tag_list = [t.strip() for t in (tags or "").split(",") if t.strip()]
     doc = await repo.create_dokumen_with_metadata(
@@ -507,16 +520,13 @@ async def upload_web(
     )
 
     kategori_penamaan = final_label_name if final_label_name else result.label
-
-    semester_user = str(user.semester) if hasattr(user, 'semester') and user.semester else "n"
-    
+    semester_user = str(user.semester) if hasattr(user, "semester") and user.semester else "n"
 
     doc.nama_file_sistem = generate_nama_file_sistem(
         waktu=datetime.now(timezone.utc),
         kategori=kategori_penamaan,
-        #doc_id=doc.id,
         nama_file_asli=filename,
-        semester=semester_user
+        semester=semester_user,
     )
     await db.commit()
     return DokumenUploadResponse(
@@ -537,45 +547,48 @@ async def upload_extension(
     db: AsyncSession = Depends(get_db),
 ):
     """F-UPL-02: dipanggil ekstensi browser. Silent ignore = HTTP 200 dengan
-    ``accepted=False``. AI reject TIDAK membuang exception ke ekstensi.
-
-    Sama seperti ``upload_web``, dokumen dengan confidence di bawah
-    threshold masuk ``PERLU_TINJAUAN`` (label_final NULL); user
-    koreksi label nanti dari halaman Upload di web.
-
-    Logging EXT: setiap tahap pipeline diberi ``[EXT]`` prefix supaya
-    gampang di-grep dari log server. Termasuk timer perf_counter()
-    per-stage sehingga bottleneck (OCR vs compression vs MinIO) bisa
-    dilihat langsung. Sampling lengkap::
-
-        [EXT] in  user=ab12…  filename=krs.pdf  mime=application/pdf  size_bytes=842310
-        [EXT] quota ok  used=18.4 MB  quota=15.0 GB  (after upload will be 18.5 MB)
-        [EXT] engine: ocr=1.42s   text_len=312  label=KRS   conf=0.91
-        [EXT] engine: compression=0.18s   original=842310  compressed=298552  ratio=64.6%
-        [EXT] minio  upload=0.31s   key=user/ab12/krs.pdf  size=298552
-        [EXT] db     insert=0.04s   doc_id=9b7e2d…  status=TERKLASIFIKASI
-        [EXT] done   total=1.95s   status=TERKLASIFIKASI  label=KRS  conf=0.91
-    """
+    ``accepted=False`` dan pesan ``reason`` yang seragam dengan versi Web."""
     t_total_start = time.perf_counter()
     filename = file.filename or "file"
-    payload = await file.read()
     mime = (file.content_type or "").split(";")[0].strip().lower()
+    user_uuid = uuid.UUID(current.user_id)
+
+    # ── Stage 0: file type guard (sebelum baca ke RAM)
+    if not is_supported_file(file.content_type, filename):
+        logger.info(
+            "[EXT] reject: unsupported_type  user=%s  filename=%s  mime=%s",
+            current.user_id[:8], filename, mime or "?",
+        )
+        return ExtensionUploadResponse(
+            accepted=False,
+            reason=get_rejection_message("unsupported_type"),
+        )
+
+    payload = await file.read()
     size_bytes = len(payload)
 
-    user_uuid = uuid.UUID(current.user_id)
     logger.info(
         "[EXT] in  user=%s  filename=%s  mime=%s  size_bytes=%d",
         current.user_id[:8], filename, mime or "?", size_bytes,
     )
 
-    # ── Stage 1: size guard
-    if len(payload) == 0 or size_bytes > settings.MAX_FILE_SIZE_BYTES:
+    # ── Stage 1: size guard (dipisah antara empty dan oversize)
+    if size_bytes == 0:
+        logger.info("[EXT] reject: empty  user=%s  filename=%s", current.user_id[:8], filename)
+        return ExtensionUploadResponse(
+            accepted=False,
+            reason=get_rejection_message("empty"),
+        )
+    if size_bytes > settings.MAX_FILE_SIZE_BYTES:
         logger.info(
-            "[EXT] reject: size_guard empty=%s size_kb=%.1f max_mb=%d",
-            size_bytes == 0, size_bytes / 1024,
+            "[EXT] reject: oversize  size_kb=%.1f  max_mb=%d",
+            size_bytes / 1024,
             settings.MAX_FILE_SIZE_BYTES // (1024 * 1024),
         )
-        return ExtensionUploadResponse(accepted=False, reason="oversize")
+        return ExtensionUploadResponse(
+            accepted=False,
+            reason=get_rejection_message("oversize"),
+        )
 
     # ── Stage 2: quota check
     user = await repo.get_user_by_id(db, user_uuid)
@@ -586,7 +599,10 @@ async def upload_extension(
             "[EXT] reject: quota_exceeded  used=%.1f MB  quota=%.1f MB  add=%.1f MB",
             used_mb, quota_mb, size_bytes / (1024 * 1024),
         )
-        return ExtensionUploadResponse(accepted=False, reason="quota_exceeded")
+        return ExtensionUploadResponse(
+            accepted=False,
+            reason=f"{get_rejection_message('quota_exceeded')} ({used_mb:.1f} MB / {quota_mb:.1f} MB terpakai).",
+        )
     if user:
         logger.info(
             "[EXT] quota ok  used=%.1f MB  quota=%.1f MB  after=%.1f MB",
@@ -622,15 +638,21 @@ async def upload_extension(
         if result.original_size else 0.0,
     )
     if not result.stored:
-        return ExtensionUploadResponse(accepted=False, reason=result.rejection_reason)
+        return ExtensionUploadResponse(
+            accepted=False,
+            reason=get_rejection_message(result.rejection_reason),
+        )
 
     # ── Stage 4: MinIO upload (compressed bytes)
     t_minio_start = time.perf_counter()
     try:
         await upload_to_minio(result, user_uuid)
-    except MinioUnavailable as exc:
+    except MinioUnavailable:
         logger.exception("[EXT] minio FAILED after %.2fs", time.perf_counter() - t_minio_start)
-        return ExtensionUploadResponse(accepted=False, reason="storage_unavailable")
+        return ExtensionUploadResponse(
+            accepted=False,
+            reason=get_rejection_message("storage_unavailable"),
+        )
     t_minio = time.perf_counter() - t_minio_start
     logger.info(
         "[EXT] minio  upload=%.2fs   key=%s   size=%d bytes",
@@ -664,15 +686,14 @@ async def upload_extension(
         status=final_status,
         tag_names=tag_list,
     )
-    semester_user = str(user.semester) if hasattr(user, 'semester') and user.semester else "n"
+    semester_user = str(user.semester) if hasattr(user, "semester") and user.semester else "n"
 
     kategori_penamaan = final_label_name if final_label_name else result.label
     doc.nama_file_sistem = generate_nama_file_sistem(
         waktu=datetime.now(timezone.utc),
         kategori=kategori_penamaan,
-        #doc_id=doc.id,
         nama_file_asli=filename,
-        semester=semester_user
+        semester=semester_user,
     )
 
     await db.commit()
@@ -702,7 +723,6 @@ async def upload_extension(
     )
 
     return ExtensionUploadResponse(accepted=True, dokumen=doc_pydantic)
-
 
 # ═══════════════════════════════════════════════════════════════════════════
 # CRUD DOKUMEN

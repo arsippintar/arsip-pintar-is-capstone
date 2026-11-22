@@ -45,6 +45,73 @@ PDF_MIME = "application/pdf"
 # untuk MinIO upload + DB insert + jaringan pulang-pergi.
 PIPELINE_TIMEOUT_SECONDS = 25.0
 
+ALLOWED_UPLOAD_MIMES: set[str] = {
+    "application/pdf",
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "image/bmp",
+    "image/tiff",
+}
+
+ALLOWED_UPLOAD_EXTENSIONS: tuple[str, ...] = (
+    ".pdf",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".bmp",
+    ".tiff",
+)
+
+REJECTION_MESSAGES: dict[str, str] = {
+    "empty": "File yang diunggah kosong (0 byte). Pastikan file tidak rusak.",
+    "oversize": f"Ukuran file melebihi batas maksimal {settings.MAX_FILE_SIZE_BYTES // (1024 * 1024)} MB.",
+    "unsupported_type": "Format file tidak didukung. Gunakan format PDF atau gambar (JPG, PNG, WEBP, BMP, TIFF).",
+    "quota_exceeded": "Kuota penyimpanan akun Anda sudah penuh. Hapus dokumen lama atau hubungi admin untuk menambah kuota.",
+    "no_text": "Teks tidak dapat terbaca dari dokumen. Pastikan dokumen tidak buram atau bukan gambar tanpa teks.",
+    "not_academic": "Dokumen tidak terdeteksi sebagai berkas akademik yang valid (KRS, KHS, Transkrip, atau Sertifikat).",
+    "ocr_timeout": f"Waktu pemrosesan dokumen habis (melebihi {int(PIPELINE_TIMEOUT_SECONDS)} detik). Coba unggah file dengan ukuran atau resolusi lebih kecil.",
+    "compression_failed": "Terjadi kesalahan saat memproses dan mengompresi file di memori server.",
+    "storage_unavailable": "Layanan penyimpanan server sedang mengalami gangguan. Silakan coba beberapa saat lagi.",
+}
+
+# Alasan yang masuk kategori "Diabaikan" (bukan error sistem)
+IGNORED_REASONS: set[str] = {
+    "empty",
+    "oversize",
+    "unsupported_type",
+    "quota_exceeded",
+    "no_text",
+    "not_academic",
+}
+
+# Alasan yang masuk kategori "Gagal" (kendala teknis/timeout/storage)
+FAILED_REASONS: set[str] = {
+    "ocr_timeout",
+    "compression_failed",
+    "storage_unavailable",
+}
+
+
+def get_rejection_message(reason: Optional[str]) -> str:
+    """Konversi kode penolakan internal menjadi pesan informatif yang seragam."""
+    if not reason:
+        return "Dokumen gagal diproses oleh sistem."
+    return REJECTION_MESSAGES.get(reason, f"Dokumen ditolak oleh sistem ({reason}).")
+
+
+def is_supported_file(content_type: Optional[str], file_name: str) -> bool:
+    """Validasi awal MIME type dan ekstensi file sebelum dibaca ke RAM."""
+    mime = (content_type or "").split(";")[0].strip().lower()
+    ext_valid = file_name.lower().endswith(ALLOWED_UPLOAD_EXTENSIONS)
+
+    # Jika MIME eksplisit dan bukan octet-stream, pastikan ada di whitelist
+    if mime and mime not in ("application/octet-stream", "binary/octet-stream"):
+        return mime in ALLOWED_UPLOAD_MIMES
+
+    # Fallback ke ekstensi jika MIME kosong atau octet-stream
+    return ext_valid
 
 @dataclass
 class ArchiveResult:
