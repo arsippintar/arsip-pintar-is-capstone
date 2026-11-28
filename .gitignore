@@ -8,6 +8,7 @@
 arsip-pintar-extension*.zip
 extension.zip
 !frontend/public/arsip-pintar-extension.zip
+dist-releases/
 
 # ==========================================
 # 2. Python & Machine Learning (Backend & Models)
@@ -28,7 +29,7 @@ venv.bak/
 # Large Model Binaries & Weights (IndoBERT/ONNX/PyTorch)
 *.onnx
 *.onnx.data
-models/
+models/*
 catatan/
 models/*.bin
 models/*.onnx
@@ -59,6 +60,7 @@ frontend/build/
 .env
 .env.*
 !.env.example
+!.env.docker.example
 *.pem
 *.key
 *.crt

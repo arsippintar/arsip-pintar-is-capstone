@@ -33,6 +33,7 @@ RUN npm ci --no-audit --no-fund
 ARG VITE_ARSIP_API_URL=/api
 ARG VITE_ARSIP_API_PREFIX=/api
 ARG VITE_ADMIN_EMAILS=
+ARG VITE_EXTENSION_DOWNLOAD_URL=https://github.com/sad202622/arsip-pintar-is-capstone/releases/latest/download/arsip-pintar-extension.zip
 ENV VITE_ARSIP_API_URL=${VITE_ARSIP_API_URL} \
     VITE_ARSIP_API_PREFIX=${VITE_ARSIP_API_PREFIX} \
     VITE_ADMIN_EMAILS=${VITE_ADMIN_EMAILS}

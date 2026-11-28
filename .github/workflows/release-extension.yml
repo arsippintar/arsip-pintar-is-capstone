@@ -1,0 +1,28 @@
+name: Package & Attach Browser Extension to Release
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  attach-extension:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Extension ZIP
+        run: |
+          cd extensions
+          chmod +x build-extension.sh
+          ./build-extension.sh
+
+      - name: Upload Extension Asset to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            extensions/*.zip
+            *.zip

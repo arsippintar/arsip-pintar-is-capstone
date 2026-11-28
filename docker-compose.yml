@@ -1,100 +1,56 @@
-# =============================================================================
-# docker-compose.yml — Arsip Pintar
-# -----------------------------------------------------------------------------
-# Bawa up 2 service: backend (FastAPI + uvicorn) dan frontend (nginx + Vite dist).
-# Database (Postgres) dan MinIO TIDAK di-compose di sini — diasumsikan sudah
-# running di luar (managed / shared infra). Override via .env.docker.
-#
-# Port environment:
-#   PORT_BE        — backend listen port di dalam container (default 7000)
-#   HOST_PORT_BE   — host port yang di-publish ke backend (default $PORT_BE)
-#   PORT_FE        — frontend listen port di dalam container (default 80)
-#   HOST_PORT_FE   — host port yang di-publish ke frontend (default 3008)
-#
-# Semua override via file .env.docker di root repo.
-# =============================================================================
-
 services:
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-      network: host
-      args:
-        # Override mirror Debian kalau deb.debian.org tidak reachable
-        # dari environment build. Default = Surabaya mirror. Set di
-        # .env.docker sebagai APT_MIRROR=https://mirror.its.ac.id/debian
-        # atau yang setara.
-        APT_MIRROR: ${APT_MIRROR:-https://kartolo.sby.datautama.net.id/debian}
-    image: arsip-pintar/backend:latest
+    image: ghcr.io/umaraziz01/arsip-pintar-backend:latest
     container_name: arsip-backend
     restart: unless-stopped
-
     environment:
-      # Override default port (lihat backend/Dockerfile ENV PORT_BE=7000).
-      # Frontend butuh BACKEND_PORT yang sama untuk proxy_pass.
       - PORT_BE=${PORT_BE:-7000}
-      # Env lain (DATABASE_URL, MINIO_*, dll.) di-inject via env_file di bawah.
-
-    env_file:
-      - .env.docker
-
-    # Mount folder models/ dari host agar admin bisa replace model.onnx
-    # tanpa rebuild image (lihat panduan § "Update model tanpa rebuild").
+      - MODELS_FOLDER=/app/models
+      # Konfigurasi GitHub Release untuk model AI
+      - GITHUB_REPO=${GITHUB_REPO:-UmarAziz01/arsip-pintar-is}
+      - MODEL_TAG=${MODEL_TAG:-v1.0.0}
+      - MODEL_ASSET_NAME=${MODEL_ASSET_NAME:-indobert-onnx-model.tar.gz}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      # Database, JWT, MinIO, CORS, SMTP (isi di Portainer Env Variables)
+      - DATABASE_URL=${DATABASE_URL}
+      - DATABASE_URL_SYNC=${DATABASE_URL_SYNC}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      - ADMIN_EMAILS=${ADMIN_EMAILS:-}
+      - CORS_ORIGINS=${CORS_ORIGINS:-*}
+      - MINIO_ENABLED=${MINIO_ENABLED:-true}
+      - MINIO_ENDPOINT=${MINIO_ENDPOINT}
+      - MINIO_PUBLIC_ENDPOINT=${MINIO_PUBLIC_ENDPOINT:-}
+      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY}
+      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY}
+      - MINIO_BUCKET=${MINIO_BUCKET:-arsip-pintar}
+      - MINIO_SECURE=${MINIO_SECURE:-false}
     volumes:
-      - ./models:/app/models:ro
-
+      - arsip-models:/app/models
     ports:
-      - "${HOST_PORT_BE:-${PORT_BE:-7000}}:${PORT_BE:-7000}"
-
+      - "${HOST_PORT_BE:-7000}:${PORT_BE:-7000}"
     networks:
       - arsip-net
-
     healthcheck:
-      # Sudah ada di Dockerfile, tapi redefine di sini supaya compose bisa
-      # enforce `depends_on: condition: service_healthy` dari frontend.
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:${PORT_BE:-7000}/health"]
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 20s
-
+      start_period: 30s
 
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-      network: host
-      args:
-        # Vite membake VITE_* saat build. Override via .env.docker:
-        #   ARG_VITE_ARSIP_API_URL=https://arsip.yourdomain.com
-        # Default di template = /api (relatif, lewat nginx reverse-proxy).
-        VITE_ARSIP_API_URL: ${ARG_VITE_ARSIP_API_URL}
-        VITE_ARSIP_API_PREFIX: ${ARG_VITE_ARSIP_API_PREFIX}
-        VITE_ADMIN_EMAILS: ${ARG_VITE_ADMIN_EMAILS:-}
-        # Override Alpine mirror kalau dl-cdn.alpinelinux.org timeout.
-        # Default = Fastly CDN (paling cepat saat reachable).
-        APK_MIRROR: ${APK_MIRROR:-https://dl-cdn.alpinelinux.org/alpine}
-    image: arsip-pintar/frontend:latest
+    image: ghcr.io/umaraziz01/arsip-pintar-frontend:latest
     container_name: arsip-frontend
     restart: unless-stopped
-
     depends_on:
       backend:
         condition: service_healthy
-
     environment:
       - PORT_FE=${PORT_FE:-80}
-      # HARUS sama dengan PORT_BE di service backend — dipakai nginx
-      # untuk proxy_pass http://backend:${BACKEND_PORT}.
       - BACKEND_PORT=${PORT_BE:-7000}
-
     ports:
       - "${HOST_PORT_FE:-3008}:${PORT_FE:-80}"
-
     networks:
       - arsip-net
-
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:${PORT_FE:-80}/healthz"]
       interval: 30s
@@ -102,6 +58,8 @@ services:
       retries: 3
       start_period: 5s
 
+volumes:
+  arsip-models:
 
 networks:
   arsip-net:
