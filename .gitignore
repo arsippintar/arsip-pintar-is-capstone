@@ -94,3 +94,8 @@ Thumbs.db
 # Hapus tanda '#' di bawah jika catatan internal tidak ingin dimasukkan ke repo
 catatan
 catatan-prd.md
+# Abaikan folder models & file model ONNX berukuran besar
+models/
+*.onnx
+*.onnx.data
+venv/

@@ -24,24 +24,24 @@ async def hard_delete_dokumen(
     user_id: uuid.UUID,
 ) -> bool:
     # 1. Ambil dokumen milik user
-    stmt = select(Dokumen).where(
-        Dokumen.id == dokumen_id,
-        Dokumen.user_id == user_id,
+    stmt = select(m.Dokumen).where(
+        m.Dokumen.id == dokumen_id,
+        m.Dokumen.id_user == user_id,
     )
     res = await db.execute(stmt)
     dokumen = res.scalar_one_or_none()
     if not dokumen:
         return False
 
-    object_key = dokumen.minio_object_key
-    freed_bytes = dokumen.ukuran_byte_kompresi or dokumen.ukuran_byte_asli or 0
+    object_key = dokumen.path_minio
+    freed_bytes = dokumen.ukuran_byte or 0
 
     # 2. Hapus file fisik di MinIO terlebih dahulu
     if object_key:
         await delete_object(object_key)
 
     # 3. Kembalikan kuota penyimpanan user (pastikan tidak negatif)
-    user_res = await db.execute(select(User).where(User.id == user_id))
+    user_res = await db.execute(select(m.User).where(m.User.id == user_id))
     user = user_res.scalar_one_or_none()
     if user and freed_bytes > 0:
         user.penyimpanan_terpakai_byte = max(
@@ -464,36 +464,7 @@ async def search_by_label_and_tag(
     return list(res.scalars().all())
 
 
-# async def search_fulltext(
-#     db: AsyncSession, user_id: uuid.UUID, tsquery: str, limit: int = 50
-# ) -> List[Tuple[m.Dokumen, str]]:
-#     """Full-text search pakai tsvector. Return list of (Dokumen, snippet)."""
-#     sql = """
-#         SELECT d.*,
-#                ts_headline('indonesian', m.teks_ocr_raw, plainto_tsquery('indonesian', :tsq),
-#                            'MaxFragments=1, MaxWords=20, MinWords=5') AS snippet
-#         FROM dokumen d
-#         JOIN metadata_ocr_ai m ON m.id_dokumen = d.id
-#         WHERE d.id_user = :uid
-#           AND d.is_deleted = false
-#           AND m.teks_tsvector @@ plainto_tsquery('indonesian', :tsq)
-#         ORDER BY ts_rank(m.teks_tsvector, plainto_tsquery('indonesian', :tsq)) DESC
-#         LIMIT :lim
-#     """
-#     from sqlalchemy import text
-#     res = await db.execute(text(sql), {"uid": user_id, "tsq": tsquery, "lim": limit})
-#     rows = res.fetchall()
-#     docs: List[Tuple[m.Dokumen, str]] = []
-#     for row in rows:
-#         d = await db.execute(
-#             select(m.Dokumen)
-#             .options(selectinload(m.Dokumen.label))
-#             .where(m.Dokumen.id == row.id)
-#         )
-#         doc = d.scalar_one_or_none()
-#         if doc:
-#             docs.append((doc, row.snippet))
-#     return docs
+
 
 async def search_fulltext(
     db: AsyncSession, user_id: uuid.UUID, tsquery: str, limit: int = 50

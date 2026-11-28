@@ -289,7 +289,7 @@ async def complete_multipart_upload(
     if not settings.MINIO_ENABLED:
         raise MinioUnavailable("MinIO dinonaktifkan di environment ini")
     def _do() -> None:
-        from minio.helpers import Part
+        from minio.datatypes import Part
 
         _get_client().complete_multipart_upload(
             settings.MINIO_BUCKET, object_key, upload_id,

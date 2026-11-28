@@ -192,26 +192,6 @@ class ApiKeyOut(BaseModel):
     plain_key: str  # hanya dikembalikan SEKALI saat generate
     created_at: str
 
-@router.delete("/{dokumen_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def hapus_dokumen_permanen(
-    dokumen_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    try:
-        deleted = await crud.hard_delete_dokumen(db, dokumen_id, current_user.id)
-    except MinioUnavailable as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Gagal menghapus file dari penyimpanan server: {exc}",
-        ) from exc
-
-    if not deleted:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Dokumen tidak ditemukan.",
-        )
-        
 @router.post("/auth/register", status_code=status.HTTP_201_CREATED)
 async def register(payload: RegisterIn, db: AsyncSession = Depends(get_db)):
     existing = await repo.get_user_by_email(db, payload.email)
@@ -920,22 +900,19 @@ async def delete_dokumen(
     current: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """F-DOC-05: soft-delete + best-effort MinIO cleanup."""
-    doc = await repo.get_dokumen(db, doc_id, uuid.UUID(current.user_id))
-    if not doc or doc.is_deleted:
+    """F-DOC-05: hard-delete permanen dari PostgreSQL, MinIO, dan pulihkan kuota."""
+    try:
+        deleted = await repo.hard_delete_dokumen(db, doc_id, uuid.UUID(current.user_id))
+    except MinioUnavailable as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Gagal menghapus file dari penyimpanan server: {exc}",
+        ) from exc
+
+    if not deleted:
         raise HTTPException(404, "Dokumen tidak ditemukan")
-    await repo.soft_delete_dokumen(db, doc)
-    await db.commit()
-    if doc.path_minio:
-        try:
-            await minio_delete_object(doc.path_minio)
-        except MinioUnavailable:
-            logger.warning("MinIO unavailable saat hapus %s", doc.path_minio)
-        except Exception:
-            logger.exception("Gagal hapus object %s dari MinIO", doc.path_minio)
 
 
-# ═══════════════════════════════════════════════════════════════════════════
 # SEARCH
 # ═══════════════════════════════════════════════════════════════════════════
 @router.get("/dokumen/search/by-name", response_model=List[SearchResult])
