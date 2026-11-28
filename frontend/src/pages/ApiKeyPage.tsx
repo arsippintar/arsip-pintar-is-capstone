@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Copy, KeyRound, Trash2, Plus, Check, Download, FileText, Info, AlertTriangle } from "lucide-react"
+import { Copy, KeyRound, Trash2, Plus, Check, Download, Info, AlertTriangle } from "lucide-react"
 import { PageHeader } from "@/components/PageHeader"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -15,6 +15,10 @@ export default function ApiKeyPage() {
   const list = useApiKeys()
   const create = useCreateApiKey()
   const revoke = useRevokeApiKey()
+
+  const extensionDownloadUrl =
+  import.meta.env.VITE_EXTENSION_DOWNLOAD_URL ||
+  "https://github.com/sad202622/arsip-pintar-is-capstone/releases/latest/download/arsip-pintar-extension.zip";
 
   // Key baru ditampilkan SEKALI di sini, lalu user harus menyalin sendiri.
   const [newlyCreated, setNewlyCreated] = useState<string | null>(null)
@@ -153,10 +157,7 @@ export default function ApiKeyPage() {
                   variant="default" 
                   className="flex flex-row items-center justify-center gap-2 px-4 py-2 h-auto"
                   onClick={() => {
-                    const link = document.createElement("a");
-                    link.href = "/public/arsip-pintar-extension.zip";
-                    link.download = "ArsipPintarExtension.zip";
-                    link.click();
+                    window.open(extensionDownloadUrl, "_blank", "noopener,noreferrer");
                   }}
                 >
                   <Download className="h-4 w-4" />
