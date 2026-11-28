@@ -4,8 +4,6 @@ import {
   LayoutDashboard,
   FileText,
   FilePlus2,
-  Search,
-  Settings,
   KeyRound,
   LogOut,
   PanelLeftClose,
@@ -28,8 +26,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { ModeToggle } from "@/components/mode-toggle"
-import { LanguageToggle } from "@/components/language-toggle"
+// import { ModeToggle } from "@/components/mode-toggle"
+// import { LanguageToggle } from "@/components/language-toggle"
 import { Spinner } from "@/components/Spinner"
 import { useAuthStore } from "@/stores/useAuthStore"
 import { useLogout } from "@/api/hooks"
