@@ -3,14 +3,15 @@
 # Exit saat terjadi error
 set -e
 
-EXT_DIR="/data/project/arsip-pintar-is/extensions"
-OUTPUT_ZIP="/data/project/arsip-pintar-is/arsip-pintar-extension.zip"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+OUTPUT_ZIP="$PROJECT_ROOT/arsip-pintar-extension.zip"
 
 echo "=========================================="
 echo "   Building Arsip Pintar Chrome Extension  "
 echo "=========================================="
 
-cd "$EXT_DIR"
+cd "$SCRIPT_DIR"
 
 # 1. Pastikan package 'zip' terinstall di Ubuntu
 if ! command -v zip &> /dev/null; then
