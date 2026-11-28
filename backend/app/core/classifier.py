@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import os
+os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -330,6 +331,10 @@ def _heuristic_classify(text: str) -> ClassificationResult:
 def warmup() -> None:
     """Panggil sekali saat startup supaya model sudah di RAM sebelum request pertama."""
     _load_session()
+    try:
+        _get_tokenizer()
+    except Exception:
+        logger.exception("Gagal pre-load tokenizer saat warmup")
 
 
 def reset_session() -> None:
@@ -348,3 +353,15 @@ def reset_session() -> None:
     with _session_lock:
         logger.info("Reset classifier session — model berikutnya akan di-reload dari disk.")
         _session = None
+
+
+def get_model_health() -> dict:
+    """Cek status model ONNX & tokenizer di RAM untuk endpoint /health."""
+    model_path = _resolve_model_path()
+    is_loaded = _session is not None
+    return {
+        "status": "loaded" if is_loaded else "fallback_heuristic",
+        "onnx_loaded": is_loaded,
+        "tokenizer_loaded": _tokenizer is not None,
+        "model_path": str(model_path),
+    }

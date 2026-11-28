@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from PIL import Image
-import fitz
+import pymupdf as fitz
 
 from app.core.classifier import classify_document
 from app.core.config import settings

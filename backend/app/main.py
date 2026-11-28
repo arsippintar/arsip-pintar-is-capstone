@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.dependencies import get_db
 from app.common.exceptions import register_exception_handlers
-from app.core.classifier import warmup
+from app.core.classifier import warmup, get_model_health
 from app.core.config import settings
 from app.core.minio import ensure_bucket
 from app.modules.dokumen.router import router as dokumen_router
@@ -64,7 +64,13 @@ async def root():
 
 @app.get("/health", tags=["Health"])
 async def health_check(db: AsyncSession = Depends(get_db)):
-    health = {"status": "healthy", "database": "unhealthy", "minio": "unhealthy"}
+    model_info = get_model_health()
+    health = {
+        "status": "healthy", 
+        "model": model_info,
+        "database": "unhealthy", 
+        "minio": "unhealthy"
+        }
 
     try:
         await db.execute(text("SELECT 1"))
@@ -82,6 +88,9 @@ async def health_check(db: AsyncSession = Depends(get_db)):
             health["status"] = "unhealthy"
     else:
         health["minio"] = "disabled"
+
+    if not model_info["onnx_loaded"] and health["status"] == "healthy":
+        health["status"] = "degraded"
 
     http_code = status.HTTP_200_OK if health["status"] == "healthy" else status.HTTP_503_SERVICE_UNAVAILABLE
     return JSONResponse(status_code=http_code, content=health)
