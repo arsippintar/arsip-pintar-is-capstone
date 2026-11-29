@@ -354,7 +354,6 @@ def reset_session() -> None:
         logger.info("Reset classifier session — model berikutnya akan di-reload dari disk.")
         _session = None
 
-
 def get_model_health() -> dict:
     """Cek status model ONNX & tokenizer di RAM untuk endpoint /health."""
     model_path = _resolve_model_path()
