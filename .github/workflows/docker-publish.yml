@@ -54,9 +54,9 @@ jobs:
           file: ./frontend/Dockerfile
           push: true
           build-args: |
-            VITE_ARSIP_API_URL=/api
+            VITE_ARSIP_API_URL=
             VITE_ARSIP_API_PREFIX=/api
-            VITE_EXTENSION_DOWNLOAD_URL=https://github.com/sad202622/arsip-pintar-is-capstone/releases/latest/download/arsip-pintar-extension.zip
+            VITE_EXTENSION_DOWNLOAD_URL=https://github.com/arsippintar/arsip-pintar-is-capstone/releases/latest/download/arsip-pintar-extension.zip
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_FE }}:latest
             ${{ env.REGISTRY }}/${{ env.IMAGE_FE }}:${{ github.sha }}
