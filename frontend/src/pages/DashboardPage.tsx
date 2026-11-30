@@ -44,7 +44,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Dashboard"
+        title="Beranda"
         subtitle={`Selamat datang, ${displayName}. Kelola dokumen akademikmu di sini.`}
         icon={LayoutDashboard}
       />
@@ -67,7 +67,7 @@ export default function DashboardPage() {
           <Button
             size="sm"
             className="bg-orange-600 hover:bg-orange-700 text-white shrink-0 gap-1.5"
-            render={<Link to="/upload" />}
+            render={<Link to="/unggah" />}
           >
             Tinjau Sekarang
             <ArrowRight className="h-4 w-4" />
@@ -77,11 +77,11 @@ export default function DashboardPage() {
 
       {/* Aksi Cepat */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <QuickAction to="/upload" icon={FilePlus2} label="Upload" hint="KRS / KHS / Sertifikat" />
-        <QuickAction to="/dokumen" icon={FileText} label="Dokumen" hint={`${fileCount} file`} />
+        <QuickAction to="/unggah" icon={FilePlus2} label="Unggah" hint="KRS / KHS / Transkrip / Sertifikat" />
+        <QuickAction to="/dokumen" icon={FileText} label="Dokumen" hint={`${fileCount} dokumen`} />
         {/* <QuickAction to="/search" icon={Search} label="Pencarian" hint="Cari nama / isi teks" /> */}
-        <QuickAction to="/keys" icon={KeyRound} label="API Key" hint="Untuk ekstensi browser" />
-        <QuickAction to="/profile" icon={UserCircle} label="Profile" hint="Profile anda" />
+        <QuickAction to="/kunci" icon={KeyRound} label="Kunci API" hint="Untuk ekstensi browser" />
+        <QuickAction to="/profil" icon={UserCircle} label="Profil" hint="Profil anda" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -114,7 +114,7 @@ export default function DashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <div className="space-y-1">
-              <CardTitle className="text-sm font-medium">Distribusi Kategori</CardTitle>
+              <CardTitle className="text-sm font-medium">Distribusi Label</CardTitle>
               <CardDescription>Hasil klasifikasi IndoBERT / heuristik</CardDescription>
             </div>
             <Tags className="h-4 w-4 text-muted-foreground" />
@@ -125,7 +125,7 @@ export default function DashboardPage() {
             )}
             {!categoriesQ.isLoading && (categoriesQ.data?.length ?? 0) === 0 && (
               <p className="text-xs text-muted-foreground">
-                Belum ada dokumen. <Link to="/upload" className="text-blue-600 hover:underline">Upload sekarang</Link>.
+                Belum ada dokumen. <Link to="/unggah" className="text-blue-600 hover:underline">Unggah sekarang</Link>.
               </p>
             )}
             {categoriesQ.data?.map((cat) => {
@@ -162,8 +162,8 @@ export default function DashboardPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
-          <Button render={<Link to="/upload" />}>
-            Upload Dokumen
+          <Button render={<Link to="/unggah" />}>
+            Unggah Dokumen
           </Button>
           <Button variant="outline" render={<Link to="/dokumen" />}>
             Lihat Daftar

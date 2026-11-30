@@ -42,8 +42,8 @@ export default function ApiKeyPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="API Key & Ekstensi"
-        subtitle="Digunakan oleh ekstensi browser untuk auto-upload. Setiap key hanya ditampilkan sekali saat dibuat."
+        title="Kunci API & Ekstensi Browser"
+        subtitle="Digunakan oleh ekstensi browser untuk otomatis unggah dokumen. Setiap kunci hanya ditampilkan sekali saat dibuat."
         icon={KeyRound}
       />
 
@@ -52,20 +52,20 @@ export default function ApiKeyPage() {
         <div className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-sm font-medium">Generate Key Baru</CardTitle>
+              <CardTitle className="text-sm font-medium">Buat Kunci API Baru</CardTitle>
               <CardDescription>
-                Key dipakai oleh ekstensi. Setelah ditutup, key tidak bisa dilihat lagi — generate ulang kalau hilang.
+                Kunci dipakai oleh ekstensi. Setelah ditutup, kunci tidak bisa dilihat lagi — buat ulang kalau hilang.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <Button onClick={handleCreate} disabled={create.isPending}>
                 <Plus className="h-4 w-4 mr-2" />
-                {create.isPending ? "Membuat..." : "Buat API Key"}
+                {create.isPending ? "Membuat..." : "Buat Kunci API"}
               </Button>
               {newlyCreated && (
                 <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-900 p-3 space-y-2">
                   <div className="text-xs font-medium text-amber-900 dark:text-amber-300">
-                    Key baru (tidak akan ditampilkan lagi):
+                    Kunci baru (tidak akan ditampilkan lagi):
                   </div>
                   <div className="flex items-center gap-2">
                     <code className="flex-1 text-xs font-mono break-all p-2 bg-white dark:bg-zinc-900 rounded border">
@@ -83,9 +83,9 @@ export default function ApiKeyPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-sm font-medium">Key Aktif</CardTitle>
+              <CardTitle className="text-sm font-medium">Kunci Aktif</CardTitle>
               <CardDescription>
-                {activeKeysCount} key aktif terdaftar.
+                {activeKeysCount} Kunci aktif terdaftar.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
@@ -97,7 +97,7 @@ export default function ApiKeyPage() {
 
               {!list.isLoading && (list.data?.length ?? 0) === 0 && (
                 <p className="text-xs text-muted-foreground py-4 text-center">
-                  Belum ada API key.
+                  Belum ada Kunci API.
                 </p>
               )}
 
@@ -106,7 +106,7 @@ export default function ApiKeyPage() {
                   <KeyRound className="h-4 w-4 text-muted-foreground shrink-0" />
                   <div className="flex-1 text-sm">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium">Key </span>
+                      <span className="font-medium">Kunci </span>
                       {k.is_active ? (
                         <Badge variant="secondary">Aktif</Badge>
                       ) : (
@@ -127,7 +127,7 @@ export default function ApiKeyPage() {
                       className="text-red-600 hover:text-red-700"
                       disabled={revoke.isPending}
                       onClick={async () => {
-                        if (window.confirm(`Cabut key #${k.id_api_key}?`)) {
+                        if (window.confirm(`Cabut kunci #${k.id_api_key}?`)) {
                           await revoke.mutateAsync(k.id_api_key)
                         }
                       }}
@@ -190,7 +190,7 @@ export default function ApiKeyPage() {
                   <li>Aktifkan <strong>Developer mode</strong> (Mode Pengembang) yang berada di pojok kanan atas halaman.</li>
                   <li>Klik tombol <strong>Load unpacked</strong> (Muat yang belum dikemas) di bagian kiri atas.</li>
                   <li>Pilih folder hasil ekstrak ekstensi yang sudah Anda siapkan di langkah 1.</li>
-                  <li>Buka pop-up ekstensi Arsip Pintar dari menu ekstensi browser, lalu <strong>masukkan API Key</strong> yang telah Anda buat di sebelah kiri.</li>
+                  <li>Buka pop-up ekstensi Arsip Pintar dari menu ekstensi browser, lalu <strong>masukkan kunci API</strong> yang telah Anda buat di sebelah kiri.</li>
                   <li>Note: Versi terbarui dari extension ialah 1.0.10</li>
                 </ol>
               </div>

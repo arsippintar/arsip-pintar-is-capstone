@@ -102,7 +102,7 @@ export default function ProfilePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Profil Saya"
+        title="Profil"
         description="Kelola identitas akun dan keamanan aksesmu."
         icon={UserCircle}
       />
