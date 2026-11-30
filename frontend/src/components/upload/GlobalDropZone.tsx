@@ -100,7 +100,7 @@ export function GlobalDropZone() {
           <UploadCloud className="h-8 w-8 text-primary" />
         </div>
         <div>
-          <p className="text-base font-semibold">Lepas untuk upload</p>
+          <p className="text-base font-semibold">Lepas untuk unggah dokumen</p>
           <p className="text-xs text-muted-foreground mt-1">
             Satu atau banyak file. Akan diunggah otomatis dan muncul sebagai
             notifikasi di kanan bawah.

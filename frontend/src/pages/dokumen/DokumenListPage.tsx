@@ -323,7 +323,7 @@ export default function DokumenListPage() {
         subtitle="Cari, urutkan, dan kelola dokumen akademikmu."
         icon={FileText}
         actions={
-          <Button render={<Link to="/upload" />}>
+          <Button render={<Link to="/unggah" />}>
             Upload Baru
           </Button>
         }
@@ -335,7 +335,7 @@ export default function DokumenListPage() {
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Cari berdasarkan nama file, tag, atau isi teks (OCR)..."
+          placeholder="Cari berdasarkan nama file, tag, label atau isi teks (OCR)..."
           className="pl-9 pr-9 h-10"
         />
         {search && (
@@ -393,7 +393,7 @@ export default function DokumenListPage() {
                 <p>
                   Belum ada dokumen.{" "}
                   <Link
-                    to="/upload"
+                    to="/unggah"
                     className="text-blue-600 hover:underline"
                   >
                     Upload sekarang

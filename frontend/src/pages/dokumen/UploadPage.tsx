@@ -75,7 +75,7 @@ export default function UploadPage() {
     <div className="space-y-4">
       <PageHeader
         title="Upload Dokumen"
-        subtitle="File akan dipproses di RAM (OCR + IndoBERT) sebelum disimpan ke MinIO."
+        subtitle="File akan diproses di RAM (OCR + IndoBERT) sebelum disimpan ke MinIO."
         icon={FilePlus2}
       />
 
@@ -163,9 +163,9 @@ export default function UploadPage() {
             <Button variant="outline" onClick={() => navigate("/dokumen")} disabled={upload.isPending}>
               Batal
             </Button>
-            <Badge variant="outline" className="ml-auto text-[10px]">
+            {/* <Badge variant="outline" className="ml-auto text-[10px]">
               RAM-First engine aktif
-            </Badge>
+            </Badge> */}
           </div>
         </CardContent>
       </Card>

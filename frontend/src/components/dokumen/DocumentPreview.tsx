@@ -21,7 +21,7 @@
  */
 
 import { useEffect, useMemo, useState } from "react"
-import { Download, ExternalLink, FileWarning, Image as ImageIcon, Maximize2 } from "lucide-react"
+import { Download, FileWarning, Image as ImageIcon } from "lucide-react"
 import { Spinner } from "@/components/Spinner"
 import { Button } from "@/components/ui/button"
 import { api } from "@/api/client"
@@ -232,7 +232,7 @@ export function DocumentPreview({
               Pratinjau gambar
             </span>
           )}
-          {kind === "pdf" && (
+          {/* {kind === "pdf" && (
             <span className="inline-flex items-center gap-1 text-muted-foreground mr-auto">
               <Maximize2 className="h-3.5 w-3.5" />
               Pratinjau PDF — gunakan scroll/zoom di dalam frame
@@ -259,7 +259,7 @@ export function DocumentPreview({
               <Download className="h-3.5 w-3.5" />
               Unduh
             </Button>
-          )}
+          )} */}
         </div>
       )}
     </div>
