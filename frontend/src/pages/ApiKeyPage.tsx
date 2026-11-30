@@ -18,7 +18,7 @@ export default function ApiKeyPage() {
 
   const extensionDownloadUrl =
   import.meta.env.VITE_EXTENSION_DOWNLOAD_URL ||
-  "https://github.com/sad202622/arsip-pintar-is-capstone/releases/latest/download/arsip-pintar-extension.zip";
+  "https://github.com/arsippintar/arsip-pintar-is-capstone/releases/latest/download/arsip-pintar-extension.zip";
 
   // Key baru ditampilkan SEKALI di sini, lalu user harus menyalin sendiri.
   const [newlyCreated, setNewlyCreated] = useState<string | null>(null)
