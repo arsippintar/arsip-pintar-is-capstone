@@ -17,8 +17,8 @@ export default function NotFoundPage() {
         <Button variant="outline" onClick={() => navigate(-1)}>
           Kembali
         </Button>
-        <Button render={<Link to="/dashboard" />}>
-          Ke Dashboard
+        <Button render={<Link to="/Beranda" />}>
+          Ke Beranda
         </Button>
       </div>
     </div>

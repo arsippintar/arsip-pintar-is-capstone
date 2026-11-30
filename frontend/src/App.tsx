@@ -52,7 +52,7 @@ export default function App() {
           <BrowserRouter>
             <AuthSessionBridge />
             <Routes>
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/" element={<Navigate to="/beranda" replace />} />
               <Route path="/activate" element={<ActivatePage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
@@ -64,14 +64,14 @@ export default function App() {
 
               <Route element={<ProtectedRoute />}>
                 <Route element={<MainLayout />}>
-                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/beranda" element={<DashboardPage />} />
                   <Route path="/dokumen" element={<DokumenListPage />} />
-                  <Route path="/upload" element={<UploadPage />} />
+                  <Route path="/unggah" element={<UploadPage />} />
                   <Route path="/dokumen/view/:id" element={<DokumenViewPage />} />
                   <Route path="/dokumen/:id" element={<DokumenDetailPage />} />
-                  <Route path="/search" element={<SearchPage />} />
-                  <Route path="/keys" element={<ApiKeyPage />} />
-                  <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/pencarian" element={<SearchPage />} />
+                  <Route path="/kunci" element={<ApiKeyPage />} />
+                  <Route path="/profil" element={<ProfilePage />} />
                   <Route path="/settings" element={<GeneralSettingsPage />} />
                 </Route>
 

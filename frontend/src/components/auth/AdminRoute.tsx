@@ -53,7 +53,7 @@ export default function AdminRoute() {
   }
 
   if (!isAdminUser(meQ.data.user)) {
-    return <Navigate to="/dashboard" replace />
+    return <Navigate to="/beranda" replace />
   }
 
   return <Outlet />

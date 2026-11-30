@@ -9,6 +9,12 @@ import { NotificationProvider } from "@/components/providers/notification-provid
 import './index.css'
 import App from './App.tsx'
 
+if (window.location.hostname === "arsip-mhs.sinflab.my.id") {
+  window.location.replace(
+    `https://arsippintar.sinflab.my.id${window.location.pathname}${window.location.search}${window.location.hash}`
+  );
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
