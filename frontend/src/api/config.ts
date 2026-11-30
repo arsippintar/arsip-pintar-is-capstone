@@ -19,7 +19,7 @@
  * melalui proxy/BFF. Yang perlu dijamin:
  *
  *   1. Set VITE_ARSIP_API_URL saat build ke URL publik backend
- *      (mis. "https://api.arsip-mhs.sinflab.my.id").
+ *      (mis. "https://api.arsippintar.sinflab.my.id").
  *   2. Backend FastAPI harus whitelist origin frontend di CORS_ORIGINS
  *      (lihat app/core/config.py di backend). allow_credentials=True
  *      dan allow_origins=["*"] TIDAK kompatibel — pakai daftar origin
@@ -55,7 +55,7 @@ if (envUrl && envUrl.length > 0) {
     "[arsip-pintar] VITE_ARSIP_API_URL belum di-set. " +
       "Build production akan gagal request ke backend. " +
       "Set env variable saat build, mis. " +
-      'VITE_ARSIP_API_URL="https://arsip-mhs.sinflab.my.id"',
+      'VITE_ARSIP_API_URL="https://arsippintar.sinflab.my.id"',
   )
 } else {
   // Dev: kosongkan origin → axios pakai baseURL relatif, di-proxy Vite.

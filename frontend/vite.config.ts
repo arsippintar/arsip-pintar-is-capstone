@@ -20,11 +20,17 @@ export default defineConfig({
     strictPort: true,
     host: true,
     allowedHosts: [
-      'arsip-mhs.sinflab.my.id',
-      'www.arsip-mhs.sinflab.my.id',
+      'arsippintar.sinflab.my.id',
+      'www.arsippintar.sinflab.my.id',
+      'arsippintar.sinflab.my.id',
+      'www.arsippintar.sinflab.my.id',
       'localhost',
       '127.0.0.1',
     ],
+    hmr: {
+      protocol: 'wss',
+      clientPort: 443, // Wajib jika diakses via HTTPS (Cloudflare / Caddy)
+    },
     proxy: {
       '/api': {
         target: 'http://localhost:8001',
@@ -37,8 +43,10 @@ export default defineConfig({
   preview: {
     port: 3008,
     allowedHosts: [
-      'arsip-mhs.sinflab.my.id',
-      'www.arsip-mhs.sinflab.my.id',
+      'arsippintar.sinflab.my.id',
+      'www.arsippintar.sinflab.my.id',
+      'arsippintar.sinflab.my.id',
+      'www.arsippintar.sinflab.my.id',
       'localhost',
       '127.0.0.1',
     ],
