@@ -86,7 +86,7 @@ header (lihat `src/api/client.ts`) — bukan cookie otomatis.
 Set env variable berikut di platform hosting **saat build**:
 
 ```bash
-VITE_ARSIP_API_URL=https://api.arsip-mhs.sinflab.my.id   # WAJIB untuk production
+VITE_ARSIP_API_URL=https://api.arsippintar.sinflab.my.id   # WAJIB untuk production
 VITE_ARSIP_API_PREFIX=/api                                # opsional, default "/api"
 ```
 
@@ -99,7 +99,7 @@ Backend FastAPI baca `CORS_ORIGINS` dari env (lihat
 `backend/app/core/config.py`). Set:
 
 ```bash
-CORS_ORIGINS=https://arsip-mhs.sinflab.my.id,https://www.arsip-mhs.sinflab.my.id
+CORS_ORIGINS=https://arsippintar.sinflab.my.id,https://www.arsippintar.sinflab.my.id
 ```
 
 > **Catatan CORS**: `allow_origins=["*"]` TIDAK kompatibel dengan
@@ -112,7 +112,7 @@ CORS_ORIGINS=https://arsip-mhs.sinflab.my.id,https://www.arsip-mhs.sinflab.my.id
 Presigned URL MinIO harus resolve dari browser. Set di backend `.env`:
 
 ```bash
-MINIO_PUBLIC_ENDPOINT=minio.arsip-mhs.sinflab.my.id
+MINIO_PUBLIC_ENDPOINT=minio.arsippintar.sinflab.my.id
 MINIO_SECURE=true
 ```
 
@@ -147,7 +147,7 @@ Upload `dist/` ke Vercel / Netlify / Cloudflare Pages / S3+CloudFront.
 | Drag-drop overlay tidak muncul                  | Browser bukan mode HTTPS atau event drag ke child window (cek console)     |
 | `VITE_ARSIP_API_URL` kosong                     | Lupa set env saat build — lihat error merah di console                     |
 
-### 6. Reverse-proxy Nginx di VPS (arsip-mhs.sinflab.my.id)
+### 6. Reverse-proxy Nginx di VPS (arsippintar.sinflab.my.id)
 
 Karena FE & BE disajikan dari domain yang sama, tidak perlu CORS.
 Pasang Nginx di VPS yang sama dengan FastAPI:
@@ -155,10 +155,10 @@ Pasang Nginx di VPS yang sama dengan FastAPI:
 ```nginx
 server {
     listen 443 ssl http2;
-    server_name arsip-mhs.sinflab.my.id;
+    server_name arsippintar.sinflab.my.id;
 
-    ssl_certificate     /etc/letsencrypt/live/arsip-mhs.sinflab.my.id/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/arsip-mhs.sinflab.my.id/privkey.pem;
+    ssl_certificate     /etc/letsencrypt/live/arsippintar.sinflab.my.id/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/arsippintar.sinflab.my.id/privkey.pem;
 
     # FE statis (hasil `npm run build` → dist/)
     root /var/www/arsip-pintar-is/dist;
@@ -184,10 +184,10 @@ server {
 }
 ```
 
-Dengan setup ini, browser load `https://arsip-mhs.sinflab.my.id/`,
-panggil `https://arsip-mhs.sinflab.my.id/api/auth/login`, dan Nginx forward
+Dengan setup ini, browser load `https://arsippintar.sinflab.my.id/`,
+panggil `https://arsippintar.sinflab.my.id/api/auth/login`, dan Nginx forward
 ke FastAPI `localhost:7000`. **Tidak ada CORS, tidak ada BFF, tidak ada
-tunnel.** CORS_ORIGINS backend boleh tetap `*` atau `arsip-mhs.sinflab.my.id`.
+tunnel.** CORS_ORIGINS backend boleh tetap `*` atau `arsippintar.sinflab.my.id`.
 
 ## Mode Development (lokal)
 

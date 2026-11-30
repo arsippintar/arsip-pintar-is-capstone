@@ -67,7 +67,7 @@ extensions/
 ## Cara Install (Development)
 
 1. **Build/Siapkan API Key**:
-   - Login ke web Arsip Pintar (https://arsip-mhs.sinflab.my.id).
+   - Login ke web Arsip Pintar (https://arsippintar.sinflab.my.id).
    - Buka menu **API Key** → klik **Generate Key**.
    - **Copy** key yang muncul (prefix `apk_`). Key ini hanya ditampilkan
      sekali.
@@ -91,7 +91,7 @@ extensions/
 
 | Item             | Nilai                                            |
 | ---------------- | ------------------------------------------------ |
-| Backend URL      | `https://arsip-mhs.sinflab.my.id`                |
+| Backend URL      | `https://arsippintar.sinflab.my.id`                |
 | API endpoint     | `POST /api/dokumen/extension-upload`             |
 | Max file size    | 10 MB (sesuai PRD NFR-01)                        |
 | MIME diterima    | `application/pdf`, `image/*`                     |
