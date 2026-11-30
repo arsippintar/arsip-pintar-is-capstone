@@ -9,8 +9,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   UserCircle,
-  X,
-  Search as SearchIcon,
   ShieldCheck,
   HardDrive,
   Users,
@@ -62,12 +60,12 @@ function initialsFromName(name: string): string {
 }
 
 const NAV_ITEMS = [
-  { type: "link" as const, label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
+  { type: "link" as const, label: "Beranda", path: "/beranda", icon: LayoutDashboard },
   { type: "link" as const, label: "Dokumen", path: "/dokumen", icon: FileText },
-  { type: "link" as const, label: "Upload", path: "/upload", icon: FilePlus2 },
+  { type: "link" as const, label: "Unggah", path: "/unggah", icon: FilePlus2 },
   // { type: "link" as const, label: "Pencarian", path: "/search", icon: Search },
-  { type: "link" as const, label: "Profile", path: "/profile", icon: UserCircle },
-  { type: "link" as const, label: "API Key", path: "/keys", icon: KeyRound },
+  { type: "link" as const, label: "Profil", path: "/profil", icon: UserCircle },
+  { type: "link" as const, label: "Kunci API", path: "/kunci", icon: KeyRound },
 ]
 
 const ADMIN_NAV_ITEMS = [
@@ -93,13 +91,13 @@ export default function Sidebar() {
     return saved ? parseInt(saved, 10) : DEFAULT_WIDTH
   })
   const [isResizing, setIsResizing] = useState(false)
-  const [searchQuery, setSearchQuery] = useState("")
+  const [searchQuery] = useState("")
   const [showLogoutDialog, setShowLogoutDialog] = useState(false)
   const sidebarRef = useRef<HTMLElement>(null)
-  const searchInputRef = useRef<HTMLInputElement>(null)
+
 
   const isActive = (path: string) =>
-    path === "/dashboard" ? location.pathname === "/" || location.pathname === path : location.pathname === path || location.pathname.startsWith(path + "/")
+    path === "/beranda" ? location.pathname === "/" || location.pathname === path : location.pathname === path || location.pathname.startsWith(path + "/")
 
   useEffect(() => {
     if (user) {
@@ -179,7 +177,7 @@ export default function Sidebar() {
           {!isCollapsed ? (
             <>
               <Link
-                to="/dashboard"
+                to="/beranda"
                 className="flex items-center gap-2.5 min-w-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title="Arsip Pintar"
               >
@@ -224,7 +222,7 @@ export default function Sidebar() {
           )}
         </div>
 
-        <div className="p-2 border-b border-zinc-100 dark:border-zinc-800/60 shrink-0">
+        {/* <div className="p-2 border-b border-zinc-100 dark:border-zinc-800/60 shrink-0">
           {!isCollapsed ? (
             <div className="relative flex items-center">
               <SearchIcon className="absolute left-2.5 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
@@ -261,7 +259,7 @@ export default function Sidebar() {
               </button>
             </div>
           )}
-        </div>
+        </div> */}
 
         <div className="flex-1 overflow-y-auto p-2 space-y-1">
           {!isCollapsed && (
@@ -353,16 +351,16 @@ export default function Sidebar() {
                 <DropdownMenuLabel className="text-xs">{user?.email}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  onClick={() => navigate("/profile")}
+                  onClick={() => navigate("/profil")}
                   className="cursor-pointer text-xs"
                 >
-                  <UserCircle className="mr-2 h-4 w-4" /> Profil Saya
+                  <UserCircle className="mr-2 h-4 w-4" /> Profil
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  onClick={() => navigate("/keys")}
+                  onClick={() => navigate("/kunci")}
                   className="cursor-pointer text-xs"
                 >
-                  <KeyRound className="mr-2 h-4 w-4" /> API Key
+                  <KeyRound className="mr-2 h-4 w-4" /> Kunci API
                 </DropdownMenuItem>
               </DropdownMenuGroup>
             </DropdownMenuContent>

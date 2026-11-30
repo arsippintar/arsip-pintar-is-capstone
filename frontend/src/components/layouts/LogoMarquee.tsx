@@ -10,11 +10,11 @@ interface LogoMarqueeProps {
 }
 
 const defaultLogos: LogoItem[] = [
-  { src: "https://arsip-mhs.sinflab.my.id/favicon.svg", alt: "" },
+  { src: "https://arsippintar.sinflab.my.id/favicon.svg", alt: "" },
   { src: "https://uinsa.ac.id/wp-content/uploads/2022/01/Universitas-Islam-negeri-UIN-Sunan-Ampel-Logo-4.png", alt: "UIN Sunan Ampel Surabaya" },
-  { src: "https://arsip-mhs.sinflab.my.id/favicon.svg", alt: "" },
+  { src: "https://arsippintar.sinflab.my.id/favicon.svg", alt: "" },
   { src: "https://uinsa.ac.id/wp-content/uploads/2025/11/sinf-high-resolution-logo-color-on-transparent-background.png", alt: "Laboratorium FST UINSA" },
-  { src: "https://arsip-mhs.sinflab.my.id/favicon.svg", alt: "" },
+  { src: "https://arsippintar.sinflab.my.id/favicon.svg", alt: "" },
   { src: "https://uinsa.ac.id/wp-content/uploads/2025/11/sinf-high-resolution-logo-color-on-transparent-background.png", alt: "Sistem Informasi UINSA" },
 ]
 
