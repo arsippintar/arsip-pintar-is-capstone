@@ -5,9 +5,9 @@
  * state runtime — semuanya harus bisa di-import ulang tanpa efek samping.
  */
 
-// Domain backend sesuai PRD/PRD Modul 1: arsip-mhs.sinflab.my.id.
+// Domain backend sesuai PRD/PRD Modul 1: arsippintar.sinflab.my.id.
 // Dev override ada di options page (user bisa ganti ke localhost).
-export const DEFAULT_BACKEND_BASE_URL = "https://arsip-mhs.sinflab.my.id"
+export const DEFAULT_BACKEND_BASE_URL = "https://arsippintar.sinflab.my.id"
 
 // Path prefix BE (lihat frontend/.env.production).
 export const API_PREFIX = "/api"

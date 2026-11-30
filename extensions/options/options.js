@@ -116,7 +116,7 @@ async function save() {
 
   if (apiKey && !apiKey.startsWith("apk_")) {
     showStatus(
-      "Peringatan: API key tidak ber-prefix 'apk_'. Backend kemungkinan akan menolaknya.",
+      "Peringatan: Kunci API tidak ber-prefix 'apk_'. Backend kemungkinan akan menolaknya.",
       "neutral",
     )
   } else {
@@ -172,7 +172,7 @@ async function testConn() {
 async function resetAll() {
   if (
     !confirm(
-      "Hapus semua data extension (API key, konfigurasi, statistik, history)?",
+      "Hapus semua data extension (Kunci API, konfigurasi, statistik, history)?",
     )
   ) return
   await clearApiKey()
