@@ -413,11 +413,11 @@ async def update_dokumen_metadata(
     return doc
 
 
-async def soft_delete_dokumen(db: AsyncSession, doc: m.Dokumen) -> None:
-    doc.is_deleted = True
-    doc.waktu_hapus = datetime.now(timezone.utc)
-    doc.status = "DIHAPUS"
-    await db.flush()
+# async def soft_delete_dokumen(db: AsyncSession, doc: m.Dokumen) -> None:
+#     doc.is_deleted = True
+#     doc.waktu_hapus = datetime.now(timezone.utc)
+#     doc.status = "DIHAPUS"
+#     await db.flush()
 
 
 # ── Search ────────────────────────────────────────────────────────────────
