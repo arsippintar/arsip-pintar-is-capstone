@@ -36,8 +36,13 @@ export default function DashboardPage() {
   const quota = storageQ.data?.quota_bytes ?? 0
   const pct = storageQ.data?.used_pct ?? 0
   const fileCount = storageQ.data?.file_count ?? 0
+  // const totalStorageFiles = storageQ.data?.file_count ?? 0
 
   const totalByCat = categoriesQ.data?.reduce((acc, c) => acc + c.count, 0) ?? 0
+  // // Gunakan totalByCat jika sudah ter-load, atau fallback ke (totalStorageFiles - reviewCount)
+  // const verifiedDocCount = categoriesQ.data
+  //   ? totalByCat
+  //   : Math.max(0, totalStorageFiles - reviewCount)
 
   const displayName = meQ.data?.user?.nama ?? user?.nama ?? "Pengguna"
 
@@ -78,6 +83,7 @@ export default function DashboardPage() {
       {/* Aksi Cepat */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <QuickAction to="/unggah" icon={FilePlus2} label="Unggah" hint="KRS / KHS / Transkrip / Sertifikat" />
+        {/* <QuickAction to="/dokumen" icon={FileText} label="Dokumen" hint={`${verifiedDocCount} dokumen`} /> */}
         <QuickAction to="/dokumen" icon={FileText} label="Dokumen" hint={`${fileCount} dokumen`} />
         {/* <QuickAction to="/search" icon={Search} label="Pencarian" hint="Cari nama / isi teks" /> */}
         <QuickAction to="/kunci" icon={KeyRound} label="Kunci API" hint="Untuk ekstensi browser" />
