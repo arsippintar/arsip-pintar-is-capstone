@@ -146,6 +146,7 @@ function IdentityCard({
   const updateMut = useUpdateProfile()
   const [serverError, setServerError] = useState<string | null>(null)
   const [savedOk, setSavedOk] = useState(false)
+  const [verificationSentTo, setVerificationSentTo] = useState<string | null>(null)
 
   const {
     register,
@@ -175,28 +176,50 @@ function IdentityCard({
     if (isDirty) {
       setSavedOk(false)
       setServerError(null)
+      setVerificationSentTo(null)
     }
   }, [isDirty])
 
   const onSubmit = async (values: IdentityFormValues) => {
     setServerError(null)
     setSavedOk(false)
-    // Backend menerima field opsional; hanya kirim yang benar-benar berubah.
+    setVerificationSentTo(null)
+
     const payload: { nama?: string; email?: string; semester?: string } = {}
     if (values.nama !== initialNama) payload.nama = values.nama
     if (values.email.toLowerCase() !== emailServer.toLowerCase()) {
       payload.email = values.email
     }
-    if (values.semester !== initialSemester){
+    if ((values.semester ?? "") !== (initialSemester ?? "")) {
       payload.semester = values.semester
     }
+
     if (Object.keys(payload).length === 0) {
       setSavedOk(true)
       return
     }
+
     try {
-      await updateMut.mutateAsync(payload)
-      setSavedOk(true)
+      const res = (await updateMut.mutateAsync(payload)) as {
+        email_verification_sent?: boolean
+        pending_email?: string | null
+      }
+
+      // Jika ada permintaan ubah email, tampilkan info magic link
+      if (res?.email_verification_sent && res?.pending_email) {
+        setVerificationSentTo(res.pending_email)
+        // Kembalikan input email ke email aktif saat ini agar sinkron dengan server
+        reset({
+          nama: values.nama,
+          email: emailServer,
+          semester: values.semester,
+        })
+      }
+
+      // Banner hijau hanya muncul jika nama atau semester ikut diubah
+      if (payload.nama !== undefined || payload.semester !== undefined) {
+        setSavedOk(true)
+      }
     } catch (err) {
       setServerError(extractErrorMessage(err, "Gagal memperbarui profil."))
     }
@@ -294,6 +317,17 @@ function IdentityCard({
             </div>
           )}
 
+          {/* Tambahkan blok ini untuk membaca verificationSentTo */}
+          {verificationSentTo && !serverError && (
+            <div className="flex items-start gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs text-blue-800 dark:border-blue-900/40 dark:bg-blue-950/30 dark:text-blue-300">
+              <Mail className="h-4 w-4 mt-0.5 shrink-0" />
+              <div>
+                Tautan konfirmasi telah dikirim ke <strong>{verificationSentTo}</strong>. 
+                Silakan buka email baru Anda dan klik tombol verifikasi agar perubahan email diterapkan.
+              </div>
+            </div>
+          )}
+
           <div className="flex justify-end gap-2 pt-1">
             <Button
               type="button"
@@ -332,6 +366,7 @@ function PasswordCard() {
   const changePwMut = useChangePassword()
   const [serverError, setServerError] = useState<string | null>(null)
   const [savedOk, setSavedOk] = useState(false)
+  
 
   const {
     register,

@@ -28,10 +28,11 @@ Endpoint yang di-implement:
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import logging
 import time
 import uuid
+import jwt
 from typing import List, Optional
 
 from fastapi import (
@@ -90,7 +91,7 @@ from app.modules.dokumen.schemas import (
     VerifyOtpIn,
     ResetPasswordIn,
 )
-from app.core.email import send_email_otp  # sesuaikan dengan helper email Anda
+from app.core.email import send_email_otp, send_email_change_magic_link  # sesuaikan dengan helper email Anda
 from app.core.security import generate_otp, hash_password
 
 logger = logging.getLogger(__name__)
@@ -147,11 +148,22 @@ def _to_dokumen_out(doc: m.Dokumen) -> DokumenOut:
         ocr_akurasi=doc.ocr_metadata.hasil_akurasi if doc.ocr_metadata else None,
     )
 
+def create_email_change_token(user_id: str, new_email: str, jti: str) -> str:
+    expire = datetime.now(timezone.utc) + timedelta(minutes=15)
+    payload = {
+        "sub": user_id,
+        "new_email": new_email.lower(),
+        "jti": jti,
+        "purpose": "email_change",
+        "exp": expire,
+    }
+    return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 # ═══════════════════════════════════════════════════════════════════════════
 # AUTH
 # ═══════════════════════════════════════════════════════════════════════════
 from pydantic import BaseModel, EmailStr, Field as PField
+
 
 
 class MeOut(BaseModel):
@@ -163,6 +175,13 @@ class MeOut(BaseModel):
     created_at: str
     kuota_penyimpanan_byte: int
     penyimpanan_terpakai_byte: int
+
+class VerifyEmailChangeIn(BaseModel):
+    token: str
+
+class ProfileUpdateOut(MeOut):
+    email_verification_sent: bool = False
+    pending_email: Optional[str] = None
 
 
 class RegisterIn(BaseModel):
@@ -286,42 +305,111 @@ class ChangePasswordIn(BaseModel):
     new_password: str = PField(min_length=8, max_length=128)
 
 
-@router.patch("/auth/me", response_model=MeOut)
+@router.patch("/auth/me", response_model=ProfileUpdateOut)
 async def update_me(
     payload: ProfileUpdateIn,
     current: CurrentUser = Depends(require_web_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Update nama dan/atau email user aktif. Email yang sudah dipakai
-    user lain akan ditolak dengan 409."""
     user_uuid = uuid.UUID(current.user_id)
+    email_verification_sent = False
+    pending_email = None
 
+    # 1. Jika ada perubahan email -> JANGAN langsung update DB, kirim Magic Link
     if payload.email and payload.email.lower() != current.email.lower():
-        existing = await repo.get_user_by_email(db, payload.email)
+        new_email_clean = payload.email.lower().strip()
+        existing = await repo.get_user_by_email(db, new_email_clean)
         if existing and str(existing.id) != current.user_id:
             raise HTTPException(409, "Email sudah digunakan akun lain")
 
+        # Simpan jti ke tabel EmailVerification agar link hanya bisa dipakai 1x
+        jti = uuid.uuid4().hex
+        await repo.create_email_verification(db, new_email_clean, jti, expires_minutes=15)
+        
+        token = create_email_change_token(current.user_id, new_email_clean, jti)
+        # Pastikan settings.FRONTEND_URL sudah ada di config.py (misal: "https://arsippintar.sinflab.my.id")
+        magic_link = f"{settings.FRONTEND_URL}/verify-email-change?token={token}"
+
+        try:
+            await send_email_change_magic_link(new_email_clean, magic_link)
+            email_verification_sent = True
+            pending_email = new_email_clean
+        except Exception:
+            logger.exception("Gagal kirim magic link ubah email ke %s", new_email_clean)
+            raise HTTPException(500, "Gagal mengirimkan email verifikasi ke alamat baru")
+
+    # 2. Update nama & semester langsung (tanpa email)
     user = await repo.update_user_profile(
         db,
         user_uuid,
         nama=payload.nama,
-        email=payload.email,
+        email=None,  # Email baru menunggu verifikasi magic link
         semester=payload.semester,
     )
     if not user:
         raise HTTPException(404, "User tidak ditemukan")
     await db.commit()
 
-    return MeOut(
+    return ProfileUpdateOut(
         id=str(user.id),
         nama=user.nama,
         email=user.email,
+        semester=user.semester,
         is_active=user.is_active,
         created_at=user.created_at.isoformat(),
         kuota_penyimpanan_byte=user.kuota_penyimpanan_byte,
         penyimpanan_terpakai_byte=user.penyimpanan_terpakai_byte,
+        email_verification_sent=email_verification_sent,
+        pending_email=pending_email,
     )
 
+@router.post("/auth/verify-email-change")
+async def verify_email_change(
+    payload: VerifyEmailChangeIn,
+    db: AsyncSession = Depends(get_db),
+):
+    """Konfirmasi perubahan email dari Magic Link."""
+    try:
+        data = jwt.decode(
+            payload.token,
+            settings.JWT_SECRET_KEY,
+            algorithms=[settings.JWT_ALGORITHM],
+        )
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(400, "Tautan verifikasi sudah kedaluwarsa. Silakan ajukan ulang di halaman Profil.")
+    except jwt.InvalidTokenError:
+        raise HTTPException(400, "Tautan verifikasi tidak valid.")
+
+    if data.get("purpose") != "email_change":
+        raise HTTPException(400, "Token tidak valid untuk perubahan email.")
+
+    user_id = data.get("sub")
+    new_email = data.get("new_email")
+    jti = data.get("jti")
+
+    # Cek validitas one-time token di tabel EmailVerification
+    is_valid_once = await repo.verify_otp(db, new_email, jti)
+    if not is_valid_once:
+        raise HTTPException(400, "Tautan verifikasi sudah pernah digunakan atau kedaluwarsa.")
+
+    # Cek ulang apakah email baru sudah diambil user lain saat jeda verifikasi
+    existing = await repo.get_user_by_email(db, new_email)
+    if existing and str(existing.id) != user_id:
+        raise HTTPException(409, "Email ini baru saja digunakan oleh akun lain.")
+
+    user = await repo.update_user_profile(
+        db,
+        uuid.UUID(user_id),
+        email=new_email,
+    )
+    if not user:
+        raise HTTPException(404, "Akun pengguna tidak ditemukan.")
+
+    await db.commit()
+    return {
+        "message": "Alamat email berhasil diperbarui.",
+        "email": user.email,
+    }
 
 @router.post("/auth/change-password", status_code=status.HTTP_204_NO_CONTENT)
 async def change_password(
