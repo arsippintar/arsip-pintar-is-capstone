@@ -324,7 +324,7 @@ export default function DokumenListPage() {
         icon={FileText}
         actions={
           <Button render={<Link to="/unggah" />}>
-            Upload Baru
+            Unggah Baru
           </Button>
         }
       />
@@ -396,7 +396,7 @@ export default function DokumenListPage() {
                     to="/unggah"
                     className="text-blue-600 hover:underline"
                   >
-                    Upload sekarang
+                    Unggah sekarang
                   </Link>
                   .
                 </p>

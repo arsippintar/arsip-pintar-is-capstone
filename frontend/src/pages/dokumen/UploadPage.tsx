@@ -65,7 +65,7 @@ export default function UploadPage() {
       const detail =
         (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
         (err as Error).message ??
-        "Upload gagal."
+        "Unggah gagal."
       setError(detail)
       setProgress(0)
     }
@@ -74,7 +74,7 @@ export default function UploadPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Upload Dokumen"
+        title="Unggah Dokumen"
         subtitle="File akan diproses di RAM (OCR + IndoBERT) sebelum disimpan ke MinIO."
         icon={FilePlus2}
       />
@@ -158,7 +158,7 @@ export default function UploadPage() {
 
           <div className="flex items-center gap-2">
             <Button onClick={handleSubmit} disabled={!file || upload.isPending}>
-              {upload.isPending ? "Memproses..." : "Upload & Klasifikasi"}
+              {upload.isPending ? "Memproses..." : "Unggah & Klasifikasi"}
             </Button>
             <Button variant="outline" onClick={() => navigate("/dokumen")} disabled={upload.isPending}>
               Batal
