@@ -27,6 +27,7 @@ import AdminModelsPage from "@/pages/admin/AdminModelsPage"
 import ActivatePage from "@/pages/ActivatePage"
 import ForgotPasswordPage from "@/pages/ForgotPasswordPage"
 import ResetPasswordPage from "@/pages/ResetPasswordPage"
+import VerifyEmailChangePage from "@/pages/VerifyEmailChangePage"
 import { UploadProvider } from "@/components/upload/UploadProvider"
 import { GlobalDropZone } from "@/components/upload/GlobalDropZone"
 import { UploadToaster } from "@/components/upload/UploadToaster"
@@ -56,6 +57,7 @@ export default function App() {
               <Route path="/activate" element={<ActivatePage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/verify-email-change" element={<VerifyEmailChangePage />} />
 
               <Route element={<AuthLayoutRoute />}>
                 <Route path="/login" element={<LoginPage />} />

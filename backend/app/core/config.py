@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "Arsip Pintar"
     DEBUG: bool = True
     PORT_BE: int = 7000
+    FRONTEND_URL: str = "http://localhost:5173"
 
     DATABASE_URL: str
     DATABASE_URL_SYNC: str
