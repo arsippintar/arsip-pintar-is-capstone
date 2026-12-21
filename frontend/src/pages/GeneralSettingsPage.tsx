@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useSearchParams } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import {
   Sun,
   Moon,
@@ -13,6 +13,7 @@ import {
   Link2,
   Unlink,
   FolderTree,
+  Tags,
 } from "lucide-react"
 import { useTheme } from "@/components/providers/theme-provider"
 import { Switch } from "@/components/ui/switch"
@@ -34,6 +35,7 @@ export default function GeneralSettingsPage() {
   const { activePreset, selectPreset, customHex, setCustomColor } = useCustomTheme()
 
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
   const driveStatus = useGoogleDriveStatus()
   const driveAuth = useGoogleAuthorizeInfo()
   const connectDrive = useConnectGoogleDrive()
@@ -347,6 +349,28 @@ export default function GeneralSettingsPage() {
       </section>
 
       {/* Navigasi & Reset */}
+      <section className="p-5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <Tags className="h-4 w-4 text-primary" /> Klasifikasi Dokumen
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Pilih mode klasifikasi (base model sistem atau OCR + persentase keyword)
+              dan atur kategori custom milik Anda.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-xs"
+            onClick={() => navigate("/settings/klasifikasi")}
+          >
+            Buka Pengaturan Klasifikasi
+          </Button>
+        </div>
+      </section>
+
       <section className="p-5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 space-y-4">
         <div>
           <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">

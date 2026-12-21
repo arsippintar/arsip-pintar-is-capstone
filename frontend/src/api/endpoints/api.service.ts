@@ -383,6 +383,64 @@ export interface GDriveConfigUpdate {
   mirror_enabled?: boolean
 }
 
+// ---- Klasifikasi custom ----
+export type KlasifikasiMode = "MODEL" | "KEYWORD"
+
+export interface KlasifikasiSettings {
+  mode: KlasifikasiMode
+  min_keyword_percent: number
+  kategori_custom_count: number
+  kategori_aktif_count: number
+  total_keyword: number
+  mode_label: string
+}
+
+export interface KlasifikasiSettingsUpdate {
+  mode: KlasifikasiMode
+  min_keyword_percent: number
+}
+
+export interface KategoriCustom {
+  id: string
+  nama: string
+  keywords: string[]
+  is_active: boolean
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface KategoriCustomInput {
+  nama: string
+  keywords: string[]
+  is_active: boolean
+}
+
+export interface SkorKategori {
+  nama: string
+  persen: number
+  keyword_cocok: string[]
+  total_keyword: number
+}
+
+export interface TesKlasifikasiResult {
+  label: string | null
+  confidence: number
+  is_valid: boolean
+  alasan: string
+  keyword_cocok: string[]
+  skor_per_kategori: SkorKategori[]
+  min_keyword_percent: number
+}
+
+export interface KlasifikasiRincian {
+  mode: string
+  kategori_terpilih: string | null
+  persen_kecocokan: number
+  keyword_cocok: string[]
+  rincian_kategori: SkorKategori[]
+  created_at: string | null
+}
+
 // ======================================================================
 // HELPERS
 // ======================================================================
@@ -559,6 +617,80 @@ export const apiService = {
   async getTags(): Promise<TagRow[]> {
     const { data } = await api.get<TagRow[]>(BACKEND_CONFIG.paths.tags)
     return data
+  },
+
+  // ----- KLASIFIKASI CUSTOM ---------------------------------------------
+
+  /** Preferensi klasifikasi user: mode model sistem atau keyword-based. */
+  async getKlasifikasiSettings(): Promise<KlasifikasiSettings> {
+    const { data } = await api.get<KlasifikasiSettings>(
+      BACKEND_CONFIG.paths.klasifikasi.settings,
+    )
+    return data
+  },
+
+  /** Ubah mode klasifikasi + ambang persentase keyword minimum. */
+  async updateKlasifikasiSettings(
+    payload: KlasifikasiSettingsUpdate,
+  ): Promise<KlasifikasiSettings> {
+    const { data } = await api.put<KlasifikasiSettings>(
+      BACKEND_CONFIG.paths.klasifikasi.settings,
+      payload,
+    )
+    return data
+  },
+
+  /** Daftar kategori custom milik user yang sedang login. */
+  async listKategoriCustom(): Promise<KategoriCustom[]> {
+    const { data } = await api.get<KategoriCustom[]>(
+      BACKEND_CONFIG.paths.klasifikasi.kategori,
+    )
+    return data
+  },
+
+  async createKategoriCustom(payload: KategoriCustomInput): Promise<KategoriCustom> {
+    const { data } = await api.post<KategoriCustom>(
+      BACKEND_CONFIG.paths.klasifikasi.kategori,
+      payload,
+    )
+    return data
+  },
+
+  async updateKategoriCustom(
+    id: string,
+    payload: KategoriCustomInput,
+  ): Promise<KategoriCustom> {
+    const { data } = await api.patch<KategoriCustom>(
+      BACKEND_CONFIG.paths.klasifikasi.kategoriItem(id),
+      payload,
+    )
+    return data
+  },
+
+  async deleteKategoriCustom(id: string): Promise<void> {
+    await api.delete(BACKEND_CONFIG.paths.klasifikasi.kategoriItem(id))
+  },
+
+  /** Dry-run: hitung persentase keyword yang cocok untuk teks contoh. */
+  async tesKlasifikasi(payload: {
+    teks: string
+    min_keyword_percent?: number
+  }): Promise<TesKlasifikasiResult> {
+    const { data } = await api.post<TesKlasifikasiResult>(
+      BACKEND_CONFIG.paths.klasifikasi.tes,
+      payload,
+    )
+    return data
+  },
+
+  /** Jejak keyword untuk satu dokumen (null kalau mode model). */
+  async getKlasifikasiRincian(
+    dokumenId: string,
+  ): Promise<KlasifikasiRincian | null> {
+    const { data } = await api.get<{ rincian: KlasifikasiRincian | null }>(
+      BACKEND_CONFIG.paths.klasifikasi.rincian(dokumenId),
+    )
+    return data.rincian
   },
 
   // ----- DOKUMEN CRUD ---------------------------------------------------

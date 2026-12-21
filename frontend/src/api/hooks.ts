@@ -47,6 +47,12 @@ import {
   type GoogleAuthorizeInfo,
   type GoogleDriveStatus,
   type GoogleSyncResult,
+  type KlasifikasiSettings,
+  type KlasifikasiSettingsUpdate,
+  type KategoriCustom,
+  type KategoriCustomInput,
+  type TesKlasifikasiResult,
+  type KlasifikasiRincian,
 } from "./endpoints/api.service"
 
 // ======================================================================
@@ -82,6 +88,12 @@ export const qkDokumen = {
 export const qkDashboard = {
   categories: ["dashboard", "categories"] as const,
   storage: ["dashboard", "storage"] as const,
+}
+
+export const qkKlasifikasi = {
+  settings: ["klasifikasi", "settings"] as const,
+  kategori: ["klasifikasi", "kategori"] as const,
+  rincian: (dokumenId: string) => ["klasifikasi", "rincian", dokumenId] as const,
 }
 
 // Query keys admin — semua dimulai ["admin", ...] supaya gampang
@@ -711,5 +723,91 @@ export function useResetAdminGDriveConfig() {
       qc.invalidateQueries({ queryKey: qkGoogleDrive.status })
       qc.invalidateQueries({ queryKey: qkGoogleDrive.authorize })
     },
+  })
+}
+
+// ======================================================================
+// KLASIFIKASI CUSTOM
+// ======================================================================
+
+export function useKlasifikasiSettings() {
+  return useQuery<KlasifikasiSettings>({
+    queryKey: qkKlasifikasi.settings,
+    queryFn: () => apiService.getKlasifikasiSettings(),
+    staleTime: 30_000,
+  })
+}
+
+export function useUpdateKlasifikasiSettings() {
+  const qc = useQueryClient()
+  return useMutation<KlasifikasiSettings, Error, KlasifikasiSettingsUpdate>({
+    mutationFn: (payload) => apiService.updateKlasifikasiSettings(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qkKlasifikasi.settings })
+    },
+  })
+}
+
+export function useKategoriCustom() {
+  return useQuery<KategoriCustom[]>({
+    queryKey: qkKlasifikasi.kategori,
+    queryFn: () => apiService.listKategoriCustom(),
+    staleTime: 30_000,
+  })
+}
+
+export function useCreateKategoriCustom() {
+  const qc = useQueryClient()
+  return useMutation<KategoriCustom, Error, KategoriCustomInput>({
+    mutationFn: (payload) => apiService.createKategoriCustom(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qkKlasifikasi.kategori })
+      qc.invalidateQueries({ queryKey: qkKlasifikasi.settings })
+    },
+  })
+}
+
+export function useUpdateKategoriCustom() {
+  const qc = useQueryClient()
+  return useMutation<
+    KategoriCustom,
+    Error,
+    { id: string; payload: KategoriCustomInput }
+  >({
+    mutationFn: ({ id, payload }) => apiService.updateKategoriCustom(id, payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qkKlasifikasi.kategori })
+      qc.invalidateQueries({ queryKey: qkKlasifikasi.settings })
+    },
+  })
+}
+
+export function useDeleteKategoriCustom() {
+  const qc = useQueryClient()
+  return useMutation<void, Error, string>({
+    mutationFn: (id) => apiService.deleteKategoriCustom(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qkKlasifikasi.kategori })
+      qc.invalidateQueries({ queryKey: qkKlasifikasi.settings })
+    },
+  })
+}
+
+export function useTesKlasifikasi() {
+  return useMutation<
+    TesKlasifikasiResult,
+    Error,
+    { teks: string; min_keyword_percent?: number }
+  >({
+    mutationFn: (payload) => apiService.tesKlasifikasi(payload),
+  })
+}
+
+export function useKlasifikasiRincian(dokumenId: string | null | undefined) {
+  return useQuery<KlasifikasiRincian | null>({
+    queryKey: qkKlasifikasi.rincian(dokumenId ?? "_"),
+    queryFn: () => apiService.getKlasifikasiRincian(dokumenId as string),
+    enabled: Boolean(dokumenId),
+    staleTime: 60_000,
   })
 }

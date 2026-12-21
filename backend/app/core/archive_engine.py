@@ -22,16 +22,20 @@ import asyncio
 import io
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 from PIL import Image
 import pymupdf as fitz
 
-from app.core.classifier import classify_document
+from app.core.classifier import ClassificationResult, classify_document
 from app.core.config import settings
+from app.core.keyword_classifier import classify_by_keywords
 from app.core.minio import build_object_key, upload_object
 from app.core.ocr import extract_text_from_bytes
+
+#: Mode klasifikasi keyword (dipakai user lewat pengaturan).
+MODE_KEYWORD = "KEYWORD"
 
 logger = logging.getLogger(__name__)
 
@@ -135,6 +139,22 @@ def is_supported_file(content_type: Optional[str], file_name: str) -> bool:
     return ext_valid
 
 @dataclass
+class ClassificationProfile:
+    """Profil klasifikasi milik user yang sedang meng-upload.
+
+    Diisi dari tabel ``user_classification_settings`` + ``user_custom_categories``.
+    Kalau ``mode`` = ``"KEYWORD"``, klasifikasi dihitung dari persentase
+    keyword pada teks OCR (bukan dari model IndoBERT).
+    """
+
+    mode: str = "MODEL"
+    min_keyword_percent: float = 40.0
+    custom_categories: list = field(default_factory=list)
+    # Hasil klasifikasi keyword, diisi engine kalau mode = "KEYWORD".
+    keyword_detail: Optional[dict] = None
+
+
+@dataclass
 class ArchiveResult:
     """Hasil akhir engine. ``stored=False`` artinya dokumen di-silent-ignore."""
 
@@ -149,6 +169,10 @@ class ArchiveResult:
     content_type: str
     file_name: str
     rejection_reason: Optional[str] = None
+    #: Jejak klasifikasi keyword (isi kalau mode user = "KEYWORD").
+    keyword_detail: Optional[dict] = None
+    #: Mode klasifikasi yang dipakai (MODEL / KEYWORD).
+    classification_mode: str = "MODEL"
 
 
 def _guess_mime(content_type: Optional[str], file_name: str) -> str:
@@ -264,11 +288,16 @@ async def process_upload(
     file_name: str,
     content_type: Optional[str],
     user_id: uuid.UUID,
+    profile: Optional[ClassificationProfile] = None,
 ) -> ArchiveResult:
     """Engine utama: terima Bytes, kembalikan keputusan + hasil siap-upload.
 
     Parameter ``payload`` adalah byte stream yang sudah di-buffer di RAM
     oleh ``UploadFile.read()``. Fungsi ini TIDAK menyentuh disk.
+
+    Parameter ``profile`` berisi preferensi klasifikasi user (mode model
+    sistem vs mode keyword). Kalau ``None``, dipakai default (mode model
+    sistem) — perilaku ini sama dengan sebelum fitur klasifikasi custom ada.
 
     Pipeline dibungkus ``asyncio.wait_for(PIPELINE_TIMEOUT_SECONDS)`` —
     kalau OCR + classification + compression tidak selesai dalam 25s,
@@ -277,6 +306,9 @@ async def process_upload(
     timeout (default 100s), supaya user tidak dapat 524 saat dokumen
     sebenarnya masih diproses.
     """
+    if profile is None:
+        profile = ClassificationProfile()
+
     if not payload:
         return ArchiveResult(
             stored=False, object_key=None,
@@ -303,7 +335,7 @@ async def process_upload(
     # bukan I/O yang bisa dikontrol lain.
     try:
         return await asyncio.wait_for(
-            _run_pipeline(payload, mime, original_size, file_name),
+            _run_pipeline(payload, mime, original_size, file_name, profile),
             timeout=PIPELINE_TIMEOUT_SECONDS,
         )
     except asyncio.TimeoutError:
@@ -321,7 +353,11 @@ async def process_upload(
 
 
 async def _run_pipeline(
-    payload: bytes, mime: str, original_size: int, file_name: str
+    payload: bytes,
+    mime: str,
+    original_size: int,
+    file_name: str,
+    profile: ClassificationProfile,
 ) -> ArchiveResult:
     """Inner pipeline — dieksekusi di bawah watchdog.
 
@@ -338,10 +374,16 @@ async def _run_pipeline(
             compressed_bytes=None, compressed_size=0, original_size=original_size,
             ocr_text=ocr_text, content_type=mime, file_name=file_name,
             rejection_reason="no_text",
+            classification_mode=profile.mode,
         )
 
-    # 2) IndoBERT di RAM
-    classification = await classify_document(ocr_text)
+    # 2) Klasifikasi di RAM — sesuai mode yang dipilih user.
+    if profile.mode == MODE_KEYWORD:
+        classification, keyword_detail = _classify_keyword(ocr_text, profile)
+    else:
+        classification = await classify_document(ocr_text)
+        keyword_detail = None
+
     if not classification.is_valid:
         return ArchiveResult(
             stored=False, object_key=None,
@@ -349,6 +391,8 @@ async def _run_pipeline(
             compressed_bytes=None, compressed_size=0, original_size=original_size,
             ocr_text=ocr_text, content_type=mime, file_name=file_name,
             rejection_reason="not_academic",
+            keyword_detail=keyword_detail,
+            classification_mode=profile.mode,
         )
 
     # 3) Kompresi di RAM
@@ -361,6 +405,8 @@ async def _run_pipeline(
             compressed_bytes=None, compressed_size=0, original_size=original_size,
             ocr_text=ocr_text, content_type=mime, file_name=file_name,
             rejection_reason="compression_failed",
+            keyword_detail=keyword_detail,
+            classification_mode=profile.mode,
         )
 
     return ArchiveResult(
@@ -374,6 +420,37 @@ async def _run_pipeline(
         ocr_text=ocr_text,
         content_type=mime,
         file_name=file_name,
+        keyword_detail=keyword_detail,
+        classification_mode=profile.mode,
+    )
+
+
+def _classify_keyword(ocr_text: str, profile: ClassificationProfile):
+    """Klasifikasi dari persentase keyword pada teks OCR.
+
+    Mengembalikan ``(ClassificationResult, detail_dict)``. Detail dipakai
+    router untuk disimpan di ``dokumen_klasifikasi_rincian`` supaya user
+    bisa melihat kenapa sebuah dokumen diklasifikasikan begitu.
+    """
+    result = classify_by_keywords(
+        ocr_text,
+        profile.custom_categories,
+        min_percent=profile.min_keyword_percent,
+    )
+    detail = {
+        "kategori_terpilih": result.label,
+        "persen_kecocokan": round(result.confidence * 100.0, 2),
+        "keyword_cocok": list(result.keyword_cocok),
+        "rincian_kategori": result.rincian_dict(),
+        "alasan": result.alasan,
+    }
+    return (
+        ClassificationResult(
+            label=result.label,
+            confidence=result.confidence,
+            is_valid=result.is_valid,
+        ),
+        detail,
     )
 
 

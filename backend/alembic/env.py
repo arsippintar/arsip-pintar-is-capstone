@@ -24,6 +24,11 @@ from app.modules.gdrive.models import (
     GoogleDriveFolder,
     GoogleDriveFile,
 )
+from app.modules.klasifikasi.models import (
+    UserClassificationSettings,
+    UserCustomCategory,
+    DokumenKlasifikasiRincian,
+)
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.DATABASE_URL_SYNC)

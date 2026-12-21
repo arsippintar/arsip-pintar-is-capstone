@@ -79,6 +79,8 @@ from app.core.security import (
 )
 from app.modules.dokumen import crud as repo
 from app.modules.dokumen import models as m
+from app.modules.klasifikasi import crud as klasifikasi_repo
+from app.modules.klasifikasi.service import load_profile
 from app.modules.dokumen.schemas import (
     CategoryStat,
     DokumenListResponse,
@@ -560,11 +562,15 @@ async def upload_web(
     await repo.ensure_default_labels(db)
 
     # 4. Proses OCR + Klasifikasi AI + Kompresi di RAM
+    #    Mode klasifikasi mengikuti preferensi user (model sistem atau
+    #    keyword-based dari OCR).
+    klasifikasi_profile = await load_profile(db, user_uuid)
     result = await process_upload(
         payload=payload,
         file_name=filename,
         content_type=file.content_type,
         user_id=user_uuid,
+        profile=klasifikasi_profile,
     )
     if not result.stored:
         raise HTTPException(
@@ -583,13 +589,18 @@ async def upload_web(
         )
 
     # 6. Keputusan TERKLASIFIKASI vs PERLU_TINJAUAN berdasar threshold
-    threshold = settings.CLASSIFIER_CONFIDENCE_THRESHOLD
-    if result.confidence >= threshold:
+    # 6. Keputusan TERKLASIFIKASI vs PERLU_TINJAUAN
+    # Mode KEYWORD sudah lolos min_keyword_percent milik user di engine.
+    if result.classification_mode == "KEYWORD":
+        final_status = status_mod.TERKLASIFIKASI
+        final_label_name = result.label
+    elif result.confidence >= settings.CLASSIFIER_CONFIDENCE_THRESHOLD:
         final_status = status_mod.TERKLASIFIKASI
         final_label_name = result.label
     else:
         final_status = status_mod.PERLU_TINJAUAN
         final_label_name = None
+
 
     tag_list = [t.strip() for t in (tags or "").split(",") if t.strip()]
     doc = await repo.create_dokumen_with_metadata(
@@ -611,6 +622,20 @@ async def upload_web(
 
     kategori_penamaan = final_label_name if final_label_name else result.label
     semester_user = str(user.semester) if hasattr(user, "semester") and user.semester else "n"
+
+    # Simpan jejak penilaian keyword (hanya kalau mode keyword aktif) supaya
+    # user bisa melihat kenapa dokumen ini masuk kategori tersebut.
+    if result.keyword_detail:
+        await klasifikasi_repo.record_detail(
+            db,
+            id_dokumen=doc.id,
+            id_user=user_uuid,
+            mode=result.classification_mode,
+            kategori_terpilih=result.keyword_detail.get("kategori_terpilih"),
+            persen_kecocokan=result.keyword_detail.get("persen_kecocokan", 0.0),
+            keyword_cocok=result.keyword_detail.get("keyword_cocok", []),
+            rincian_kategori=result.keyword_detail.get("rincian_kategori", []),
+        )
 
     doc.nama_file_sistem = generate_nama_file_sistem(
         waktu=datetime.now(timezone.utc),
@@ -718,11 +743,15 @@ async def upload_extension(
     # ── Stage 3: engine (OCR + classification + compression di dalam process_upload)
     t_engine_start = time.perf_counter()
     logger.info("[EXT] engine: start (OCR + IndoBERT + compression)")
+    # Mode klasifikasi mengikuti preferensi user (model sistem atau
+    # keyword-based dari OCR) — sama seperti upload dari portal.
+    klasifikasi_profile = await load_profile(db, user_uuid)
     result = await process_upload(
         payload=payload,
         file_name=filename,
         content_type=file.content_type,
         user_id=user_uuid,
+        profile=klasifikasi_profile,
     )
     t_engine = time.perf_counter() - t_engine_start
     logger.info(
@@ -762,13 +791,16 @@ async def upload_extension(
     )
 
     # ── Stage 5: status decision + DB insert
-    threshold = settings.CLASSIFIER_CONFIDENCE_THRESHOLD
-    if result.confidence >= threshold:
+    if result.classification_mode == "KEYWORD":
+        final_status = status_mod.TERKLASIFIKASI
+        final_label_name = result.label
+    elif result.confidence >= settings.CLASSIFIER_CONFIDENCE_THRESHOLD:
         final_status = status_mod.TERKLASIFIKASI
         final_label_name = result.label
     else:
         final_status = status_mod.PERLU_TINJAUAN
         final_label_name = None
+
 
     tag_list = [t.strip() for t in (tags or "").split(",") if t.strip()]
     t_db_start = time.perf_counter()
@@ -797,6 +829,19 @@ async def upload_extension(
         nama_file_asli=filename,
         semester=semester_user,
     )
+
+    # Simpan jejak penilaian keyword (hanya kalau mode keyword aktif).
+    if result.keyword_detail:
+        await klasifikasi_repo.record_detail(
+            db,
+            id_dokumen=doc.id,
+            id_user=user_uuid,
+            mode=result.classification_mode,
+            kategori_terpilih=result.keyword_detail.get("kategori_terpilih"),
+            persen_kecocokan=result.keyword_detail.get("persen_kecocokan", 0.0),
+            keyword_cocok=result.keyword_detail.get("keyword_cocok", []),
+            rincian_kategori=result.keyword_detail.get("rincian_kategori", []),
+        )
 
     await db.commit()
     t_db = time.perf_counter() - t_db_start

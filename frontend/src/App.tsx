@@ -20,6 +20,7 @@ import { AuthSessionBridge } from "@/components/auth/AuthSessionBridge"
 import MainLayout from "@/components/layouts/MainLayout"
 import NotFoundPage from "@/pages/NotFoundPage"
 import GeneralSettingsPage from "./pages/GeneralSettingsPage"
+import KlasifikasiSettingsPage from "./pages/KlasifikasiSettingsPage"
 import AdminStoragePage from "@/pages/admin/AdminStoragePage"
 import AdminUsersPage from "@/pages/admin/AdminUsersPage"
 import AdminUserDetailPage from "@/pages/admin/AdminUserDetailPage"
@@ -80,6 +81,7 @@ export default function App() {
                   <Route path="/kunci" element={<ApiKeyPage />} />
                   <Route path="/profil" element={<ProfilePage />} />
                   <Route path="/settings" element={<GeneralSettingsPage />} />
+                  <Route path="/settings/klasifikasi" element={<KlasifikasiSettingsPage />} />
                 </Route>
 
                 {/* Halaman admin — gate tambahan di AdminRoute (cek email). */}

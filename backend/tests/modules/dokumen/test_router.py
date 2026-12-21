@@ -10,7 +10,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.common.dependencies import CurrentUser, get_current_user, get_db, require_web_user
 from app.core import status as status_mod
-from app.core.archive_engine import ArchiveResult, get_rejection_message
+from app.core.archive_engine import ArchiveResult, ClassificationProfile, get_rejection_message
 from app.core.config import settings
 from app.core.minio import MinioUnavailable
 from app.core.security import hash_password
@@ -217,6 +217,11 @@ async def test_profile_change_password_dan_api_keys(client, mocker):
 async def test_upload_web_skenario(client, mocker, monkeypatch):
     monkeypatch.setattr(settings, "MAX_FILE_SIZE_BYTES", 1024 * 1024)
     monkeypatch.setattr(settings, "CLASSIFIER_CONFIDENCE_THRESHOLD", 0.75)
+    # DB di test ini di-mock, jadi profil klasifikasi user tidak bisa dibaca
+    # dari tabel sungguhan -> pakai profil default (mode model sistem).
+    mocker.patch.object(
+        router_mod, "load_profile", AsyncMock(return_value=ClassificationProfile())
+    )
 
     # 1. Format file tidak didukung -> 415 Unsupported Media Type
     r_unsup = await client.post(
@@ -345,6 +350,9 @@ async def test_upload_web_skenario(client, mocker, monkeypatch):
 async def test_upload_extension_silent_ignore_dan_sukses(client, mocker, monkeypatch):
     monkeypatch.setattr(settings, "MAX_FILE_SIZE_BYTES", 1024 * 1024)
     monkeypatch.setattr(settings, "CLASSIFIER_CONFIDENCE_THRESHOLD", 0.75)
+    mocker.patch.object(
+        router_mod, "load_profile", AsyncMock(return_value=ClassificationProfile())
+    )
 
     # 1. Stage 0: Format tidak didukung -> HTTP 200 dengan accepted=False
     r_unsup = await client.post(

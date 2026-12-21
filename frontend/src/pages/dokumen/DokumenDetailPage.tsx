@@ -15,6 +15,7 @@ import {
   useEditDokumen,
   useDeleteDokumen,
   useDownloadUrl,
+  useKlasifikasiRincian,
 } from "@/api/hooks"
 import { api } from "@/api/client"
 import { BACKEND_CONFIG } from "@/api/config"
@@ -26,6 +27,7 @@ export default function DokumenDetailPage() {
   const docQ = useDokumen(id ?? null)
   const labelsQ = useLabels()
   const downloadQ = useDownloadUrl(id ?? null)
+  const rincianQ = useKlasifikasiRincian(id)
   const editMut = useEditDokumen()
   const deleteMut = useDeleteDokumen()
 
@@ -187,7 +189,65 @@ export default function DokumenDetailPage() {
         </CardContent>
       </Card>
 
-      {/* ── Edit metadata ────────────────────────────────────────── */}
+      {/* ── Jejak klasifikasi keyword ────────────────────────────── */}
+      {rincianQ.data && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium">
+              Detail Klasifikasi Keyword
+            </CardTitle>
+            <CardDescription>
+              Kategori dipilih dari persentase keyword yang ditemukan pada teks OCR.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="secondary">
+                {rincianQ.data.kategori_terpilih ?? "—"}
+              </Badge>
+              <Badge variant="outline">
+                {rincianQ.data.persen_kecocokan.toFixed(0)}% keyword cocok
+              </Badge>
+            </div>
+            {rincianQ.data.keyword_cocok.length > 0 && (
+              <div>
+                <p className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                  Keyword yang ditemukan
+                </p>
+                <div className="flex flex-wrap gap-1.5 mt-1">
+                  {rincianQ.data.keyword_cocok.map((kw) => (
+                    <Badge key={kw} variant="outline" className="text-[10px]">
+                      {kw}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+            {rincianQ.data.rincian_kategori.length > 0 && (
+              <ul className="space-y-1.5">
+                {rincianQ.data.rincian_kategori.map((s) => (
+                  <li key={s.nama} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-300">
+                      <span>{s.nama}</span>
+                      <span className="font-mono">
+                        {s.persen}% ({s.keyword_cocok.length}/{s.total_keyword})
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                      <div
+                        className="h-full bg-primary"
+                        style={{ width: `${Math.min(100, s.persen)}%` }}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+
       <Card>
         <CardHeader>
           <CardTitle className="text-sm font-medium">Edit Metadata</CardTitle>

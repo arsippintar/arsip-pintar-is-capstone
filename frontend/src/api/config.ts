@@ -116,6 +116,14 @@ export const BACKEND_CONFIG = {
       categories: "/dashboard/categories",
       storage: "/dashboard/storage",
     },
+    // Klasifikasi custom per-user (mode model sistem vs OCR+keyword).
+    klasifikasi: {
+      settings: "/klasifikasi/settings",
+      kategori: "/klasifikasi/kategori",
+      kategoriItem: (id: string) => `/klasifikasi/kategori/${id}`,
+      tes: "/klasifikasi/tes",
+      rincian: (dokumenId: string) => `/klasifikasi/rincian/${dokumenId}`,
+    },
     admin: {
       // Storage monitor
       storageOverview: "/admin/storage/overview",
