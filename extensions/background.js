@@ -1029,24 +1029,67 @@ async function reportCaptureError(result, url, cfg, tabId, taskId) {
  */
 const CONTEXT_MENU_ID = "ap-save-to-arsip"
 
-function createContextMenu() {
-  chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({
-      id: CONTEXT_MENU_ID,
-      title: "Simpan ke Arsip Pintar",
-      contexts: ["link", "image"],
-      documentUrlPatterns: ["http://*/*", "https://*/*"],
+/**
+ * Buat (atau pastikan) menu klik-kanan.
+ *
+ * PENTING — kenapa fungsi ini harus idempotent dan dipanggil berulang:
+ *
+ * Chrome menghapus SELURUH context menu extension setiap kali extension
+ * di-reload atau di-update, dan `chrome.runtime.onInstalled` TIDAK selalu
+ * dipanggil saat user klik tombol "Reload" di chrome://extensions. Akibatnya
+ * menu hilang permanen sampai browser direstart.
+ *
+ * Service worker MV3 bisa di-stop kapan saja lalu di-start ulang. Jadi
+ * strategy kita: panggil fungsi ini di setiap titikwhere SW bisa hidup —
+ * top-level (saat modul dievaluasi), onInstalled, onStartup — plus saat
+ * menu diklik (jika user somehow belum melihatnya).
+ *
+ * Idempotent: kalau menu sudah ada, `chrome.contextMenus.update` dipakai
+ * alih-alih `create` (create dengan id yang sama akan error).
+ */
+function ensureContextMenu() {
+  const properties = {
+    id: CONTEXT_MENU_ID,
+    title: "Simpan ke Arsip Pintar",
+    contexts: ["link", "image"],
+    documentUrlPatterns: ["http://*/*", "https://*/*"],
+  }
+
+  // Coba update dulu — kalau menu belum ada, Chrome akan balas error
+  // "Cannot find menu item" dan kita create.
+  if (typeof chrome.contextMenus.update === "function") {
+    chrome.contextMenus.update(CONTEXT_MENU_ID, { title: properties.title }, () => {
+      if (!chrome.runtime.lastError) return // sudah ada, cukup update judul
+      createMenu(properties)
     })
+    return
+  }
+  createMenu(properties)
+}
+
+function createMenu(properties) {
+  // Belum ada → buat baru.
+  chrome.contextMenus.create(properties, () => {
+    const err = chrome.runtime.lastError
+    if (err) {
+      console.warn("[EXT] gagal membuat context menu:", err.message)
+    } else {
+      console.log("[EXT] context menu dibuat:", properties.title)
+    }
   })
 }
 
 chrome.runtime.onInstalled.addListener(() => {
-  createContextMenu()
+  ensureContextMenu()
 })
 
 chrome.runtime.onStartup.addListener(() => {
-  createContextMenu()
+  ensureContextMenu()
 })
+
+// SW bisa start kapan saja (mis. karena ada pesan dari popup) tanpa lewat
+// onInstalled/onStartup. Pastikan menu tetap ada di setiap start.
+ensureContextMenu()
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId !== CONTEXT_MENU_ID) return
@@ -1067,7 +1110,11 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
  */
 chrome.omnibox.onInputEntered.addListener((text) => {
   const url = stripOmniboxKeyword(text)
-  if (!url) return
+  if (!url) {
+    console.warn("[EXT] omnibox: input tanpa URL, dibatalkan:", JSON.stringify(text))
+    return
+  }
+  console.log("[EXT] omnibox capture:", url)
   handleCaptureUrl(url, null).catch((err) => {
     console.error("[EXT] omnibox capture error:", err)
   })
@@ -1075,14 +1122,32 @@ chrome.omnibox.onInputEntered.addListener((text) => {
 
 chrome.omnibox.onInputChanged.addListener((text, suggest) => {
   const url = stripOmniboxKeyword(text)
-  suggest([
-    {
-      description: url
-        ? "Simpan ke Arsip Pintar"
-        : "Ketik URL PDF atau gambar untuk diarsipkan",
-      text: url,
-    },
-  ])
+  // PENTING: field yang dipakai SuggestResult adalah `content`, BUKAN
+  // `text`. Kalau `content` kosong, Chrome tidak mengirim apa pun ke
+  // onInputEntered sehingga shortcut "arsip <url>" jadi diam.
+  const results = []
+  if (url) {
+    results.push({
+      description: `Simpan ke Arsip Pintar — ${url}`,
+      content: url,
+    })
+  } else {
+    results.push({
+      description: "Ketik URL PDF atau gambar untuk diarsipkan",
+    })
+  }
+  suggest(results)
+})
+
+/**
+ * Jadikan suggestion extension sebagai baris default address bar.
+ *
+ * Tanpa ini, saat user menekan Enter, Chrome memakai suggestion bawaan
+ * (buka URL di tab baru) alih-alih suggestion extension — sehingga
+ * `onInputEntered` tidak pernah terpanggil untuk "arsip <url>".
+ */
+chrome.omnibox.setDefaultSuggestion({
+  description: "Ketik URL lalu Enter untuk menyimpan ke Arsip Pintar",
 })
 
 function stripOmniboxKeyword(text) {
