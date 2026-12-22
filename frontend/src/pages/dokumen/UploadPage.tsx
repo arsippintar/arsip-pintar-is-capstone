@@ -1,6 +1,14 @@
 import { useState, useRef } from "react"
 import { useNavigate } from "react-router-dom"
-import { UploadCloud, FilePlus2, X, FileWarning, CheckCircle2, ExternalLink } from "lucide-react"
+import {
+  UploadCloud,
+  FilePlus2,
+  X,
+  FileWarning,
+  CheckCircle2,
+  ExternalLink,
+  FileText,
+} from "lucide-react"
 import { PageHeader } from "@/components/PageHeader"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -18,7 +26,8 @@ import {
 import { DokumenStatus } from "@/lib/status"
 import type { DokumenOut } from "@/api/endpoints/api.service"
 
-const ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.tiff,.tif,application/pdf,image/png,image/jpeg,image/webp,image/tiff"
+const ACCEPT =
+  ".pdf,.png,.jpg,.jpeg,.webp,.tiff,.tif,application/pdf,image/png,image/jpeg,image/webp,image/tiff"
 const MAX_BYTES = 10 * 1024 * 1024 // PRD NFR #1
 
 export default function UploadPage() {
@@ -27,6 +36,7 @@ export default function UploadPage() {
   const [file, setFile] = useState<File | null>(null)
   const [tags, setTags] = useState("")
   const [progress, setProgress] = useState(0)
+  const [isDragging, setIsDragging] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const upload = useUploadDokumen()
@@ -44,12 +54,22 @@ export default function UploadPage() {
     setFile(f)
   }
 
+  const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault()
+    setIsDragging(false)
+    const dropped = e.dataTransfer.files?.[0] ?? null
+    handlePick(dropped)
+  }
+
   const handleSubmit = async () => {
     if (!file) return
     setError(null)
     setProgress(0)
     try {
-      const tagList = tags.split(",").map((t) => t.trim()).filter(Boolean)
+      const tagList = tags
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean)
       const res = await upload.mutateAsync({ file, tags: tagList })
       if (res.status === DokumenStatus.TERKLASIFIKASI) {
         navigate("/dokumen", { replace: true })
@@ -72,27 +92,43 @@ export default function UploadPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <PageHeader
         title="Unggah Dokumen"
-        subtitle="File akan diproses di RAM (OCR + IndoBERT) sebelum disimpan ke MinIO."
+        subtitle="File akan diproses di RAM (OCR + klasifikasi otomatis) sebelum disimpan ke MinIO."
         icon={FilePlus2}
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-medium">Pilih file</CardTitle>
+      <Card className="border-zinc-200/80 dark:border-zinc-800">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold text-foreground">Pilih file</CardTitle>
           <CardDescription>
-            Format: PDF, PNG, JPG, JPEG, WebP, TIFF. Maks 10 MB.
+            Format didukung: PDF, PNG, JPG, JPEG, WebP, TIFF. Ukuran maksimal 10 MB.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {!file && (
-            <label className="border-2 border-dashed rounded-lg p-10 flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-accent/40 transition-colors">
-              <UploadCloud className="h-8 w-8 text-muted-foreground" />
-              <span className="text-sm font-medium">Klik untuk pilih file</span>
+          {!file ? (
+            <label
+              onDragOver={(e) => {
+                e.preventDefault()
+                setIsDragging(true)
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+              className={`border-2 border-dashed rounded-xl p-10 flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors ${
+                isDragging
+                  ? "border-zinc-900 bg-zinc-100/70 dark:border-zinc-100 dark:bg-zinc-900"
+                  : "border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:border-zinc-300 dark:hover:border-zinc-700"
+              }`}
+            >
+              <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 mb-1">
+                <UploadCloud className="h-5 w-5" />
+              </div>
+              <span className="text-sm font-medium text-foreground">
+                Klik untuk pilih file
+              </span>
               <span className="text-xs text-muted-foreground">
-                atau drag &amp; drop di sini
+                atau seret &amp; lepas (drag &amp; drop) ke area ini
               </span>
               <input
                 ref={fileRef}
@@ -102,14 +138,14 @@ export default function UploadPage() {
                 onChange={(e) => handlePick(e.target.files?.[0] ?? null)}
               />
             </label>
-          )}
-
-          {file && (
-            <div className="flex items-center gap-3 p-3 border rounded-lg">
-              <UploadCloud className="h-5 w-5 text-primary shrink-0" />
+          ) : (
+            <div className="flex items-center gap-3 p-3.5 border border-zinc-200 dark:border-zinc-800 rounded-xl bg-zinc-50/60 dark:bg-zinc-900/40">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-200/70 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 shrink-0">
+                <FileText className="h-4.5 w-4.5" />
+              </div>
               <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium truncate">{file.name}</div>
-                <div className="text-xs text-muted-foreground">
+                <div className="text-sm font-medium text-foreground truncate">{file.name}</div>
+                <div className="text-xs text-muted-foreground tabular-nums">
                   {(file.size / 1024).toFixed(1)} KB · {file.type || "unknown"}
                 </div>
               </div>
@@ -118,14 +154,17 @@ export default function UploadPage() {
                 size="icon"
                 onClick={() => handlePick(null)}
                 title="Batal pilih"
+                className="text-muted-foreground hover:text-foreground"
               >
                 <X className="h-4 w-4" />
               </Button>
             </div>
           )}
 
-          <div className="space-y-2">
-            <Label htmlFor="tags">Tag (opsional, pisah koma)</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="tags" className="text-xs font-medium text-foreground">
+              Tag (opsional, pisahkan dengan koma)
+            </Label>
             <Input
               id="tags"
               type="text"
@@ -136,10 +175,10 @@ export default function UploadPage() {
           </div>
 
           {upload.isPending && (
-            <div className="space-y-2">
+            <div className="space-y-2 pt-1">
               <div className="h-1.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
                 <div
-                  className="h-full bg-primary transition-all"
+                  className="h-full bg-zinc-900 dark:bg-zinc-100 transition-all"
                   style={{ width: `${progress}%` }}
                 />
               </div>
@@ -151,21 +190,26 @@ export default function UploadPage() {
           )}
 
           {error && (
-            <div className="rounded-md border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800 dark:border-orange-900/40 dark:bg-orange-950/30 dark:text-orange-300">
+            <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
               {error}
             </div>
           )}
 
-          <div className="flex items-center gap-2">
-            <Button onClick={handleSubmit} disabled={!file || upload.isPending}>
+          <div className="flex items-center gap-2 pt-1">
+            <Button
+              onClick={handleSubmit}
+              disabled={!file || upload.isPending}
+              className="bg-zinc-900 text-zinc-50 hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+            >
               {upload.isPending ? "Memproses..." : "Unggah & Klasifikasi"}
             </Button>
-            <Button variant="outline" onClick={() => navigate("/dokumen")} disabled={upload.isPending}>
+            <Button
+              variant="outline"
+              onClick={() => navigate("/dokumen")}
+              disabled={upload.isPending}
+            >
               Batal
             </Button>
-            {/* <Badge variant="outline" className="ml-auto text-[10px]">
-              RAM-First engine aktif
-            </Badge> */}
           </div>
         </CardContent>
       </Card>
@@ -176,26 +220,30 @@ export default function UploadPage() {
   )
 }
 
-// ── Antrian PERLU_TINJAUAN ─────────────────────────────────────────────────
 function ReviewQueueSection() {
   const queueQ = useReviewQueue()
   const labelsQ = useLabels()
   const items = queueQ.data?.items ?? []
 
   return (
-    <Card>
-      <CardHeader>
+    <Card className="border-zinc-200/80 dark:border-zinc-800">
+      <CardHeader className="pb-3">
         <div className="flex items-center gap-2">
-          <FileWarning className="h-4 w-4 text-orange-600" />
-          <CardTitle className="text-sm font-medium">Perlu Tinjauan</CardTitle>
+          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+            <FileWarning className="h-4 w-4" />
+          </div>
+          <CardTitle className="text-sm font-semibold text-foreground">Perlu Tinjauan</CardTitle>
           {items.length > 0 && (
-            <Badge variant="secondary" className="text-[10px]">
+            <Badge
+              variant="secondary"
+              className="text-[10px] bg-zinc-200 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 tabular-nums"
+            >
               {items.length}
             </Badge>
           )}
         </div>
         <CardDescription>
-          Dokumen dengan akurasi di bawah 60%. Pilih label yang sesuai,
+          Dokumen dengan akurasi di bawah ambang. Pilih label yang sesuai,
           maka dokumen akan pindah ke halaman Dokumen.
         </CardDescription>
       </CardHeader>
@@ -205,17 +253,13 @@ function ReviewQueueSection() {
             <Spinner size="sm" showDots={false} label="Memuat antrian..." />
           </div>
         ) : items.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-2">
+          <p className="text-xs text-muted-foreground py-4 text-center">
             Antrian kosong — semua dokumen sudah terklasifikasi.
           </p>
         ) : (
-          <ul className="divide-y">
+          <ul className="divide-y divide-zinc-200/80 dark:divide-zinc-800">
             {items.map((doc) => (
-              <ReviewItem
-                key={doc.id}
-                doc={doc}
-                labels={labelsQ.data ?? []}
-              />
+              <ReviewItem key={doc.id} doc={doc} labels={labelsQ.data ?? []} />
             ))}
           </ul>
         )}
@@ -234,8 +278,6 @@ function ReviewItem({
   const initialLabelId = doc.id_label_final ? String(doc.id_label_final) : ""
   const [labelId, setLabelId] = useState(initialLabelId)
   const confirm = useKonfirmasiLabel()
-  
-  // Ambil presigned download URL identik seperti di DokumenListPage
   const downloadQ = useDownloadUrl(doc.id)
 
   const handleConfirm = async () => {
@@ -246,7 +288,6 @@ function ReviewItem({
     })
   }
 
-  // Buka preview di tab baru persis seperti handlePreview di DokumenListPage
   const handlePreview = async (e: React.MouseEvent) => {
     e.stopPropagation()
     try {
@@ -263,14 +304,20 @@ function ReviewItem({
   const confidencePct = `${(confidence * 100).toFixed(0)}%`
 
   return (
-    <li className="py-3 first:pt-0 last:pb-0">
-      <div className="flex items-start gap-3 flex-wrap">
+    <li className="py-3.5 first:pt-0 last:pb-0">
+      <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm font-medium truncate" title={doc.nama_file_asli}>
+            <span
+              className="text-sm font-medium text-foreground truncate"
+              title={doc.nama_file_asli}
+            >
               {doc.nama_file_asli}
             </span>
-            <Badge variant="outline" className="text-[10px] border-orange-200 text-orange-800">
+            <Badge
+              variant="outline"
+              className="text-[10px] border-amber-200 text-amber-800 bg-amber-50/60 dark:border-amber-800/60 dark:text-amber-300 dark:bg-amber-950/30"
+            >
               Akurasi {confidencePct}
             </Badge>
             {doc.label_prediksi_nama && (
@@ -284,14 +331,13 @@ function ReviewItem({
               </Badge>
             )}
           </div>
-          <div className="mt-1 text-xs text-muted-foreground">
+          <div className="mt-1 text-xs text-muted-foreground tabular-nums">
             {(doc.ukuran_byte / 1024).toFixed(1)} KB · {doc.tipe_file} · upload{" "}
             {new Date(doc.waktu_upload).toLocaleString("id-ID")}
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Tombol Preview Pratinjau identik dengan DokumenRow */}
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <Button
             variant="ghost"
             size="icon"
@@ -305,7 +351,7 @@ function ReviewItem({
           <select
             value={labelId}
             onChange={(e) => setLabelId(e.target.value)}
-            className="h-9 px-3 text-sm rounded-md border bg-background"
+            className="h-9 px-3 text-sm rounded-md border border-zinc-200 dark:border-zinc-800 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-zinc-300 dark:focus:ring-zinc-700"
             disabled={confirm.isPending}
           >
             <option value="">— Pilih label —</option>
@@ -320,6 +366,7 @@ function ReviewItem({
             size="sm"
             onClick={handleConfirm}
             disabled={!labelId || confirm.isPending}
+            className="bg-zinc-900 text-zinc-50 hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
           >
             {confirm.isPending ? (
               <Spinner size="sm" showDots={false} />

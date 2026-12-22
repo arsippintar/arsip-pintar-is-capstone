@@ -8,10 +8,10 @@ export interface SpinnerProps {
 }
 
 const sizeMap = {
-  sm: 40,
-  md: 80,
-  lg: 120,
-  xl: 160,
+  sm: 32,
+  md: 64,
+  lg: 96,
+  xl: 128,
 }
 
 const BRAND = "#1EBBD6"
@@ -54,15 +54,15 @@ export function Spinner({ size = "md", label, className, showDots = true }: Spin
           }
           @keyframes og-pulse {
             0%, 100% { opacity: 1; }
-            50% { opacity: 0.2; }
+            50% { opacity: 0.25; }
           }
           @keyframes og-dot-blink {
             0%, 80%, 100% { transform: scale(0); opacity: 0.3; }
             40% { transform: scale(1); opacity: 1; }
           }
           .og-spinner-dots span {
-            width: 7px;
-            height: 7px;
+            width: 5px;
+            height: 5px;
             background-color: ${BRAND};
             border-radius: 50%;
             display: inline-block;
@@ -120,7 +120,7 @@ export function Spinner({ size = "md", label, className, showDots = true }: Spin
       </svg>
 
       {showDots && (
-        <div className="og-spinner-dots flex items-center gap-1.5 h-2.5">
+        <div className="og-spinner-dots flex items-center gap-1.5 h-2">
           <span />
           <span />
           <span />
@@ -128,10 +128,7 @@ export function Spinner({ size = "md", label, className, showDots = true }: Spin
       )}
 
       {label && (
-        <p
-          className="text-sm font-semibold tracking-wider"
-          style={{ color: BRAND, animation: "og-pulse 1.2s ease-in-out infinite" }}
-        >
+        <p className="text-xs font-medium tracking-wide text-zinc-500 dark:text-zinc-400">
           {label}
         </p>
       )}

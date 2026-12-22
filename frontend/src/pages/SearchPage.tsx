@@ -1,10 +1,11 @@
 import { useState } from "react"
 import { Link } from "react-router-dom"
-import { Search, FileText, Tag as TagIcon } from "lucide-react"
+import { Search, FileText, Tag as TagIcon, X } from "lucide-react"
 import { PageHeader } from "@/components/PageHeader"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { Spinner } from "@/components/Spinner"
 import {
   useSearchByName,
   useSearchFulltext,
@@ -20,7 +21,6 @@ export default function SearchPage() {
   const [labelId, setLabelId] = useState("")
   const labelsQ = useLabels()
 
-  // Tiga query hidup terpisah, hanya yang aktif yang enabled di hook.
   const nameQ = useSearchByName(tab === "name" ? q : "")
   const fulltextQ = useSearchFulltext(tab === "fulltext" ? q : "")
   const metaQ = useSearchByMetadata(
@@ -30,88 +30,136 @@ export default function SearchPage() {
   )
 
   const results =
-    tab === "name" ? nameQ.data ?? [] :
-    tab === "fulltext" ? fulltextQ.data ?? [] :
-    metaQ.data ?? []
+    tab === "name"
+      ? (nameQ.data ?? [])
+      : tab === "fulltext"
+        ? (fulltextQ.data ?? [])
+        : (metaQ.data ?? [])
 
   const isLoading =
-    tab === "name" ? nameQ.isLoading :
-    tab === "fulltext" ? fulltextQ.isLoading :
-    metaQ.isLoading
+    tab === "name"
+      ? nameQ.isLoading
+      : tab === "fulltext"
+        ? fulltextQ.isLoading
+        : metaQ.isLoading
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="Pencarian"
-        subtitle="Cari dokumen berdasarkan nama, isi teks (FTS), atau label."
+        subtitle="Cari dokumen berdasarkan nama file, isi teks OCR (FTS), atau label."
         icon={Search}
       />
 
-      <Card>
-        <CardHeader className="pb-2">
-          <div className="flex gap-2">
-            <TabBtn current={tab} value="name" onClick={setTab}>Nama file</TabBtn>
-            <TabBtn current={tab} value="fulltext" onClick={setTab}>Isi teks (FTS)</TabBtn>
-            <TabBtn current={tab} value="filter" onClick={setTab}>Filter label</TabBtn>
+      <Card className="border-zinc-200/80 dark:border-zinc-800">
+        <CardHeader className="pb-3">
+          <div className="inline-flex w-fit flex-wrap items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 p-1">
+            <TabBtn current={tab} value="name" onClick={setTab}>
+              Nama file
+            </TabBtn>
+            <TabBtn current={tab} value="fulltext" onClick={setTab}>
+              Isi teks (FTS)
+            </TabBtn>
+            <TabBtn current={tab} value="filter" onClick={setTab}>
+              Filter label
+            </TabBtn>
           </div>
         </CardHeader>
+
         <CardContent className="space-y-3">
-          {tab !== "filter" && (
-            <Input
-              placeholder={tab === "name" ? "Cari nama file..." : "Cari teks dalam dokumen..."}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              autoFocus
-            />
-          )}
-          {tab === "filter" && (
+          {tab !== "filter" ? (
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <Input
+                placeholder={
+                  tab === "name"
+                    ? "Cari nama file..."
+                    : "Cari kata atau kalimat di dalam dokumen..."
+                }
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                className="pl-9 pr-9 h-10"
+                autoFocus
+              />
+              {q && (
+                <button
+                  type="button"
+                  onClick={() => setQ("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted"
+                  aria-label="Bersihkan pencarian"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          ) : (
             <select
               value={labelId}
               onChange={(e) => setLabelId(e.target.value)}
-              className="h-9 px-3 text-sm rounded-md border bg-background w-full"
+              className="h-10 px-3 text-sm rounded-md border border-zinc-200 dark:border-zinc-800 bg-background text-foreground w-full focus:outline-none focus:ring-2 focus:ring-zinc-300 dark:focus:ring-zinc-700"
             >
               <option value="">— Pilih label —</option>
               {labelsQ.data?.map((l) => (
-                <option key={l.id_label} value={l.id_label}>{l.nama_label}</option>
+                <option key={l.id_label} value={l.id_label}>
+                  {l.nama_label}
+                </option>
               ))}
             </select>
           )}
 
           {isLoading && (
-            <p className="text-xs text-muted-foreground">Mencari...</p>
+            <div className="py-8 flex justify-center">
+              <Spinner size="sm" label="Mencari dokumen..." />
+            </div>
           )}
 
           {!isLoading && results.length === 0 && (
-            <p className="text-xs text-muted-foreground py-4 text-center">
-              {tab !== "filter" && !q ? "Ketik untuk mulai mencari." : "Tidak ada hasil."}
+            <p className="text-xs text-muted-foreground py-8 text-center">
+              {tab !== "filter" && !q
+                ? "Ketik kata kunci untuk mulai mencari."
+                : "Tidak ada dokumen yang cocok."}
             </p>
           )}
 
-          {results.map((r) => (
-            <div key={r.id} className="flex items-center gap-3 p-3 border rounded-lg">
-              <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
-              <div className="flex-1 min-w-0">
-                <Link to={`/dokumen/${r.id}`} className="text-sm font-medium hover:underline">
-                  {r.nama_file_sistem}
+          {!isLoading && results.length > 0 && (
+            <div className="space-y-2 pt-1">
+              {results.map((r) => (
+                <Link
+                  key={r.id}
+                  to={`/dokumen/${r.id}`}
+                  className="flex items-start gap-3 p-3.5 border border-zinc-200/80 dark:border-zinc-800 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-900/60 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors"
+                >
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 shrink-0 mt-0.5">
+                    <FileText className="h-4 w-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-medium text-foreground truncate">
+                        {r.nama_file_sistem}
+                      </span>
+                      {r.label_nama && (
+                        <Badge variant="secondary" className="text-[10px]">
+                          {r.label_nama}
+                        </Badge>
+                      )}
+                    </div>
+                    {r.snippet && (
+                      <div
+                        className="text-xs text-muted-foreground mt-1 line-clamp-2"
+                        dangerouslySetInnerHTML={{ __html: r.snippet }}
+                      />
+                    )}
+                    <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1.5">
+                      <TagIcon className="h-3 w-3 shrink-0" />
+                      <span>
+                        {r.tipe_file} · {new Date(r.waktu_upload).toLocaleDateString("id-ID")}
+                      </span>
+                    </div>
+                  </div>
                 </Link>
-                {r.label_nama && (
-                  <Badge variant="secondary" className="ml-2 text-[10px]">
-                    {r.label_nama}
-                  </Badge>
-                )}
-                {r.snippet && (
-                  <div
-                    className="text-xs text-muted-foreground mt-0.5 line-clamp-2"
-                    dangerouslySetInnerHTML={{ __html: r.snippet }}
-                  />
-                )}
-                <div className="text-[11px] text-muted-foreground mt-0.5">
-                  <TagIcon className="inline h-3 w-3 mr-1" />
-                  {r.tipe_file} · {new Date(r.waktu_upload).toLocaleDateString("id-ID")}
-                </div>
-              </div>
+              ))}
             </div>
-          ))}
+          )}
         </CardContent>
       </Card>
     </div>
@@ -134,8 +182,10 @@ function TabBtn({
     <button
       type="button"
       onClick={() => onClick(value)}
-      className={`px-3 h-8 text-sm rounded-md border transition-colors ${
-        active ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:bg-accent"
+      className={`px-3 h-8 text-xs font-medium rounded-md transition-colors ${
+        active
+          ? "bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900 shadow-xs"
+          : "text-muted-foreground hover:text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800/60"
       }`}
     >
       {children}

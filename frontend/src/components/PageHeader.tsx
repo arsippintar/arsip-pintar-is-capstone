@@ -15,28 +15,15 @@ export interface BreadcrumbItemDef {
 }
 
 interface PageHeaderProps {
-  /** Optional. Kalau tidak diisi, breadcrumb tidak ditampilkan. */
   breadcrumbs?: BreadcrumbItemDef[]
   title: string
   description?: string
-  /** Alias untuk `description` agar kompatibel dengan panggilan `subtitle=`. */
   subtitle?: string
   actions?: ReactNode
-  /**
-   * Bisa berupa komponen ikon (mis. `LayoutDashboard` dari lucide-react,
-   * otomatis di-render dengan ukuran default) atau ReactNode yang sudah
-   * di-render (`<MyIcon />`).
-   */
   icon?: ComponentType<{ className?: string }> | ReactNode
   className?: string
 }
 
-/**
- * Tipe objek React yang merepresentasikan sebuah komponen lewat forwardRef
- * atau memo. Mereka adalah objek biasa dengan field `$$typeof` (Symbol)
- * dan `render` (function), sehingga tidak bisa langsung di-render sebagai
- * JSX child.
- */
 type ComponentDescriptor =
   | { $$typeof: symbol; render: ComponentType<{ className?: string }>; displayName?: string }
   | { $$typeof: symbol; type: ComponentType<{ className?: string }>; displayName?: string }
@@ -45,30 +32,23 @@ function isComponentDescriptor(value: unknown): value is ComponentDescriptor {
   if (!value || typeof value !== "object") return false
   const obj = value as Record<string | symbol, unknown>
   const tag = obj.$$typeof
-  return (
-    typeof tag === "symbol" &&
-    ("render" in obj || "type" in obj)
-  )
+  return typeof tag === "symbol" && ("render" in obj || "type" in obj)
 }
 
 function renderIcon(IconProp: ComponentType<{ className?: string }> | ReactNode) {
-  // Sudah berupa elemen React (mis. <Sparkles />) → render apa adanya.
   if (isValidElement(IconProp)) return IconProp
-  // Komponen fungsi biasa.
   if (typeof IconProp === "function") {
     return createElement(IconProp as ComponentType<{ className?: string }>, {
-      className: "h-7 w-7",
+      className: "h-5 w-5",
     })
   }
-  // forwardRef / memo descriptor (Lucide icons pakai forwardRef → object).
   if (isComponentDescriptor(IconProp)) {
     const inner =
       typeof (IconProp as { render?: unknown }).render === "function"
         ? (IconProp as unknown as { render: ComponentType<{ className?: string }> }).render
         : (IconProp as unknown as { type: ComponentType<{ className?: string }> }).type
-    return createElement(inner, { className: "h-7 w-7" })
+    return createElement(inner, { className: "h-5 w-5" })
   }
-  // Fallback: biarkan React yang render (string / number / dsb.).
   return IconProp as ReactNode
 }
 
@@ -83,7 +63,12 @@ export function PageHeader({
 }: PageHeaderProps) {
   const desc = description ?? subtitle
   return (
-    <header className={cn("flex flex-col gap-2", className)}>
+    <header
+      className={cn(
+        "flex flex-col gap-2.5 pb-4 border-b border-zinc-200/80 dark:border-zinc-800/80",
+        className,
+      )}
+    >
       {breadcrumbs && breadcrumbs.length > 0 && (
         <Breadcrumb>
           <BreadcrumbList>
@@ -94,9 +79,16 @@ export function PageHeader({
                   {i > 0 && <BreadcrumbSeparator />}
                   <BreadcrumbItem>
                     {isLast || !bc.href ? (
-                      <BreadcrumbPage>{bc.label}</BreadcrumbPage>
+                      <BreadcrumbPage className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
+                        {bc.label}
+                      </BreadcrumbPage>
                     ) : (
-                      <BreadcrumbLink href={bc.href}>{bc.label}</BreadcrumbLink>
+                      <BreadcrumbLink
+                        href={bc.href}
+                        className="text-xs text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                      >
+                        {bc.label}
+                      </BreadcrumbLink>
                     )}
                   </BreadcrumbItem>
                 </span>
@@ -107,22 +99,24 @@ export function PageHeader({
       )}
 
       <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3.5 min-w-0">
           {IconProp && (
-            <div className="text-primary shrink-0">{renderIcon(IconProp)}</div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 shrink-0">
+              {renderIcon(IconProp)}
+            </div>
           )}
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+          <div className="min-w-0">
+            <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 truncate">
               {title}
             </h1>
             {desc && (
-              <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+              <p className="text-xs md:text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
                 {desc}
               </p>
             )}
           </div>
         </div>
-        {actions && <div className="flex items-center gap-2">{actions}</div>}
+        {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
       </div>
     </header>
   )
