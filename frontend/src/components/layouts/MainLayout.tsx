@@ -4,7 +4,7 @@ import { Code2 } from "lucide-react";
 
 export default function MainLayout() {
   return (
-    <div className="flex h-screen overflow-hidden bg-white dark:bg-zinc-950">
+    <div className="flex flex-col md:flex-row min-h-screen md:h-screen md:overflow-hidden bg-white dark:bg-zinc-950">
       {/* Sidebar Resizable */}
       <Sidebar />
 
