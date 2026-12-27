@@ -86,28 +86,35 @@ const CONFIGURED_BASE = normalizeOrigin(envUrl)
 // Base URL akhir — sudah dipastikan tidak ada prefix ganda.
 const RESOLVED_BASE_URL = joinOriginPrefix(CONFIGURED_BASE, DEFAULT_PREFIX)
 
-// Saat dev, origin kosong → pakai path relatif `/api` agar request
-// di-proxy Vite ke localhost:7000 (lihat vite.config.ts). Saat prod,
-// env WAJIB di-set ke domain publik — kita log error kalau lupa.
-let DEFAULT_ORIGIN: string
-if (CONFIGURED_BASE && !CONFIGURED_BASE.startsWith("/")) {
-  DEFAULT_ORIGIN = CONFIGURED_BASE
-} else if (import.meta.env.PROD) {
-  DEFAULT_ORIGIN = ""
-  // eslint-disable-next-line no-console
+// Origin absolut (tanpa path) — "" kalau base URL relatif (path).
+const ABSOLUTE_ORIGIN = (() => {
+  if (!CONFIGURED_BASE || CONFIGURED_BASE.startsWith("/")) return ""
+  try {
+    return new URL(CONFIGURED_BASE).origin
+  } catch {
+    return CONFIGURED_BASE
+  }
+})()
+
+// Base URL relatif → axios pakai path relatif, request diproxy oleh
+// reverse proxy yang sama (nginx di container FE / Vite dev server).
+// Base URL absolut → axios pakai URL penuh (FE & BE beda origin).
+let DEFAULT_ORIGIN = ABSOLUTE_ORIGIN
+
+if (import.meta.env.PROD && !CONFIGURED_BASE) {
   console.warn(
     "[arsip-pintar] VITE_ARSIP_API_URL kosong → memakai path relatif " +
       `("${RESOLVED_BASE_URL}"). Ini benar kalau FE & BE di-proxy ` +
       "lewat satu origin (mis. nginx di container FE). Kalau FE di-host " +
       'sendiri (Vercel/Netlify), set VITE_ARSIP_API_URL ke URL publik backend.',
   )
-} else {
-  // Dev: kosongkan origin → axios pakai baseURL relatif, di-proxy Vite.
-  DEFAULT_ORIGIN = ""
 }
 
 export const BACKEND_CONFIG = {
   MAIN_API: {
+    // Pakai API_BASE_URL untuk base URL request — sudah aman dari prefix
+    // ganda. `${origin}${prefix}` TIDAK boleh dipakai karena bisa
+    // menghasilkan "/api/api" kalau base URL env sudah memuat prefix.
     origin: DEFAULT_ORIGIN,
     prefix: DEFAULT_PREFIX,
     timeout: 30_000,
