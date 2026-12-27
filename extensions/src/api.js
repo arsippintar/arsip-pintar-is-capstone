@@ -14,9 +14,17 @@ import { EXTENSION_UPLOAD_PATH, API_PREFIX } from "./config.js"
 /**
  * Bangun URL lengkap dari base + path. Normalisasi: hapus trailing slash
  * di base, pastikan single slash di antara.
+ *
+ * Base URL yang sudah memuat "/api" (mis. user isi
+ * "https://host/api" di options page) tidak boleh menambahkan "/api" lagi
+ * dari path — kalau tidak, hasilnya "/api/api/..." dan backend balas 404.
  */
 export function buildUrl(baseUrl, path) {
   const base = (baseUrl || "").replace(/\/+$/, "")
+  const prefix = API_PREFIX.toLowerCase()
+  if (prefix !== "/" && base.toLowerCase().endsWith(prefix)) {
+    return `${base.slice(0, base.length - API_PREFIX.length).replace(/\/+$/, "")}${path}`
+  }
   return `${base}${path}`
 }
 
