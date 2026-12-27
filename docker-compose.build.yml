@@ -1,0 +1,39 @@
+# =============================================================================
+# docker-compose.build.yml — Override untuk build image di host (lokal/dev)
+# -----------------------------------------------------------------------------
+# Compose utama (docker-compose.yml) sengaja HANYA memakai `image:` supaya
+# aman dipakai sebagai stack Portainer (Portainer menarik image dari GHCR,
+# tidak membangun di server produksi).
+#
+# Pakai file ini kalau mau membangun image sendiri di host:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml \
+#     --env-file .env.docker up -d --build
+#
+# Untuk production di Portainer: JANGAN pakai override ini — cukup
+# docker-compose.yml + image dari GHCR (lihat DOCKER.md bagian 15).
+# =============================================================================
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        # Mirror Debian — default upstream (Fastly) dari region tertentu
+        # sering timeout saat `apt-get update`. Override di .env.docker.
+        APT_MIRROR: ${APT_MIRROR:-https://kartolo.sby.datautama.net.id/debian}
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Mirror Alpine — default CDN (Fastly) bisa hang saat handshake.
+        APK_MIRROR: ${APK_MIRROR:-https://dl-cdn.alpinelinux.org/alpine}
+        # Vite membake VITE_* saat build. Path relatif /api → nginx di
+        # container FE reverse-proxy ke backend (satu origin, tanpa CORS).
+        VITE_ARSIP_API_URL: ${ARG_VITE_ARSIP_API_URL:-/api}
+        VITE_ARSIP_API_PREFIX: ${ARG_VITE_ARSIP_API_PREFIX:-/api}
+        VITE_ADMIN_EMAILS: ${ARG_VITE_ADMIN_EMAILS:-}
+        VITE_EXTENSION_DOWNLOAD_URL: ${VITE_EXTENSION_DOWNLOAD_URL:-https://github.com/arsippintar/arsip-pintar-is-capstone/releases/latest/download/arsip-pintar-extension.zip}

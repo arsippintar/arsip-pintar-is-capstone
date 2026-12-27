@@ -1,21 +1,45 @@
+# =============================================================================
+# Build & push image Docker Arsip Pintar ke GitHub Container Registry (GHCR)
+# -----------------------------------------------------------------------------
+# Output:
+#   ghcr.io/<owner>/arsip-pintar-backend:<tag>
+#   ghcr.io/<owner>/arsip-pintar-frontend:<tag>
+#
+# Tag yang dihasilkan:
+#   latest   — setiap push ke branch default (main)
+#   vX.Y.Z   — saat push tag git (release)
+#   sha-<short> — selalu, untuk rollback ke commit spesifik
+#
+# Deploy ke Portainer: stack memakai image di atas; set IMAGE_TAG=<tag> di
+# Environment Variables stack bila ingin pin versi tertentu.
+# =============================================================================
 name: Build & Push Docker Images
 
 on:
   push:
     branches: ["main"]
+    tags: ["v*"]
     paths:
       - "backend/**"
       - "frontend/**"
+      - "docker-compose.yml"
       - ".github/workflows/docker-publish.yml"
   workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_BE: ${{ github.repository_owner }}/arsip-pintar-backend
-  IMAGE_FE: ${{ github.repository_owner }}/arsip-pintar-frontend
+  IMAGE_OWNER: ${{ github.repository_owner }}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build-and-push:
+  # ---------------------------------------------------------------------------
+  # Backend image
+  # ---------------------------------------------------------------------------
+  backend:
+    name: Build backend image
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -35,30 +59,110 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build and push Backend
+      - name: Generate image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/arsip-pintar-backend
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,format=short
+            type=ref,event=branch
+
+      - name: Build and push backend
         uses: docker/build-push-action@v6
         with:
           context: ./backend
           file: ./backend/Dockerfile
           push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_BE }}:latest
-            ${{ env.REGISTRY }}/${{ env.IMAGE_BE }}:${{ github.sha }}
+          # amd64 saja: build multi-arch butuh emulasi QEMU dan
+          # Dependency backend (onnxruntime, torch) sangat lambat di ARM.
+          # Butuh ARM? Ubah ke linux/amd64,linux/arm64 + tambahkan setup-qemu.
+          platforms: linux/amd64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
 
-      - name: Build and push Frontend
+  # ---------------------------------------------------------------------------
+  # Frontend image
+  # ---------------------------------------------------------------------------
+  frontend:
+    name: Build frontend image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Generate image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/arsip-pintar-frontend
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,format=short
+            type=ref,event=branch
+
+      - name: Build and push frontend
         uses: docker/build-push-action@v6
         with:
           context: ./frontend
           file: ./frontend/Dockerfile
           push: true
+          # amd64 saja: build multi-arch butuh emulasi QEMU dan
+          # Dependency backend (onnxruntime, torch) sangat lambat di ARM.
+          # Butuh ARM? Ubah ke linux/amd64,linux/arm64 + tambahkan setup-qemu.
+          platforms: linux/amd64
+          # Vite membake VITE_* ke dalam bundle saat build. Pakai path relatif
+          # /api supaya nginx di container FE reverse-proxy ke backend —
+          # satu origin, tidak ada CORS, tidak perlu rebuild per domain.
           build-args: |
-            VITE_ARSIP_API_URL=
+            VITE_ARSIP_API_URL=/api
             VITE_ARSIP_API_PREFIX=/api
             VITE_EXTENSION_DOWNLOAD_URL=https://github.com/arsippintar/arsip-pintar-is-capstone/releases/latest/download/arsip-pintar-extension.zip
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_FE }}:latest
-            ${{ env.REGISTRY }}/${{ env.IMAGE_FE }}:${{ github.sha }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
+
+  # ---------------------------------------------------------------------------
+  # Sanity check compose file (menangkap error sintaks sebelum deploy)
+  # ---------------------------------------------------------------------------
+  compose-lint:
+    name: Validate docker-compose.yml
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate compose config
+        env:
+          DATABASE_URL: postgresql+asyncpg://user:pass@db:5432/arsip
+          DATABASE_URL_SYNC: postgresql://user:pass@db:5432/arsip
+          JWT_SECRET_KEY: ci-validation-only-not-a-real-secret-value
+          MINIO_ENDPOINT: minio:9000
+          MINIO_ACCESS_KEY: minioadmin
+          MINIO_SECRET_KEY: minioadmin
+        run: docker compose config --quiet

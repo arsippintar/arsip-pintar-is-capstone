@@ -4,8 +4,13 @@ Dokumen ini menjelaskan cara menjalankan **Arsip Pintar** (backend FastAPI +
 frontend Vite/Nginx) sebagai container Docker lewat `docker-compose.yml`.
 
 Database (Postgres) dan MinIO **tidak** di-compose di sini — diasumsikan
-sudah tersedia di luar (managed / shared infra). Konfigurasi koneksinya
-diisi lewat `.env.docker`.
+sudah tersedia di luar (managed / shared infra). Koneksinya diisi lewat
+env var `DATABASE_URL*` dan `MINIO_*`.
+
+Dua cara menjalankan:
+- **Lokal** — build image sendiri lalu `docker compose up -d` (bagian 4).
+- **Produksi di Portainer** — image dibangun CI di GitHub Actions lalu
+  ditarik dari GHCR (bagian 15).
 
 ---
 
@@ -27,9 +32,12 @@ kalau classifier gagal warm-up container backend akan tetap up (lihat log).
 
 ```
 arsip-pintar-is/
-├── docker-compose.yml          # entrypoint utama
+├── docker-compose.yml          # stack produksi (image dari GHCR) → Portainer
+├── docker-compose.build.yml    # override: build image di host (lokal/dev)
 ├── .env.docker.example         # template env (COPY → .env.docker)
 ├── .env.docker                 # ← Anda buat ini dari template
+├── .github/workflows/
+│   └── docker-publish.yml      # CI: build & push image ke GHCR
 ├── models/                     # bind-mount ke /app/models di container BE
 │   ├── model.onnx
 │   └── model.onnx.data
@@ -82,29 +90,49 @@ ARG_VITE_ADMIN_EMAILS=               # FE gating — kosongkan kalau BE yang mut
 
 ## 4. Build & run
 
+### 4.0. Export variabel shell (sekali saja)
+
+Semua perintah `docker compose` di dokumen ini memakai dua file compose
+dan env file. Supaya tidak perlu mengetik flag berulang, export sekali:
+
+```bash
+export COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml
+export COMPOSE_ENV_FILES=.env.docker
+```
+
+Tambahkan dua baris itu ke `~/.bashrc` kalau sering dipakai.
+
+> Kenapa dua file? `docker-compose.yml` sengaja **image-only** supaya aman
+> dipakai sebagai stack Portainer (Portainer menarik image dari GHCR, tidak
+> membangun di server produksi). `docker-compose.build.yml` menambahkan
+> section `build:` untuk pengembangan lokal.
+
 ### 4.1. Production-like (detached)
 
 ```bash
-docker compose --env-file .env.docker up -d --build
+docker compose up -d --build
 ```
 
 Flags:
-- `--env-file .env.docker` — eksplisit baca env. Bisa juga export `COMPOSE_ENV_FILES=.env.docker` di shell rc.
 - `-d` — detached (background).
 - `--build` — re-build image kalau source/Dockerfile berubah.
 
 Output yang diharapkan:
 ```
-[+] Running 3/3
- ✔ Network arsip-net       Created
- ✔ Container arsip-backend  Started
- ✔ Container arsip-frontend Started
+[+] Running 2/2
+ ✔ Network arsip-net                    Created
+ ✔ Container arsip-pintar-backend-1     Started
+ ✔ Container arsip-pintar-frontend-1    Started
 ```
+
+> Nama container mengikuti prefix project compose (`arsip-pintar-`). Kalau
+> `docker compose` dipakai di host yang sudah punya project dengan nama sama,
+> override prefix-nya lewat `COMPOSE_PROJECT_NAME`.
 
 ### 4.2. Development dengan log live
 
 ```bash
-docker compose --env-file .env.docker up --build
+docker compose up --build
 ```
 
 Ctrl+C untuk stop. Container di-remove kecuali pakai `-d`.
@@ -113,9 +141,9 @@ Ctrl+C untuk stop. Container di-remove kecuali pakai `-d`.
 
 ```bash
 docker compose ps
-# NAME              STATUS          PORTS
-# arsip-backend     Up (healthy)    0.0.0.0:7000->7000/tcp
-# arsip-frontend    Up (healthy)    0.0.0.0:3008->80/tcp
+# NAME                        STATUS          PORTS
+# arsip-pintar-backend-1      Up (healthy)    0.0.0.0:7000->7000/tcp
+# arsip-pintar-frontend-1     Up (healthy)    0.0.0.0:3008->80/tcp
 ```
 
 Tunggu sampai **keduanya `healthy`** — frontend `depends_on` backend
@@ -512,8 +540,9 @@ Endpoint yang dipakai:
 ### 13.5. Migrasi database
 
 Feature ini memakai 3 tabel baru (`google_drive_tokens`,
-`google_drive_folders`, `google_drive_files`). Jalankan migrasi sebelum
-menyalakan fiturnya:
+`google_drive_folders`, `google_drive_files`). Migrasi sudah otomatis
+dijalankan oleh compose (`alembic upgrade head` tiap start backend).
+Jalankan manual kalau butuh hasil sebelum container start:
 
 ```bash
 docker compose --env-file .env.docker exec backend alembic upgrade head
@@ -548,16 +577,124 @@ perangkat user. User hanya mengunggah ke MinIO satu kali.
    network — tidak perlu expose BE ke internet publik.
 2. **Secrets** — `.env.docker` jangan di-commit. Pakai Docker secrets
    atau vault kalau deploy ke Kubernetes / Swarm.
-3. **Persistent storage** — folder `./models/` di-host boleh di-bind ke
-   Docker volume supaya persist across `compose down`. Contoh:
-   ```yaml
-   volumes:
-     - arsip-models:/app/models:ro
-   volumes:
-     arsip-models:
-   ```
+3. **Persistent storage** — stack sudah memakai named volume
+   `arsip-models` (model ONNX) dan `arsip-config` (override SSO &
+   Google Drive). Keduanya **tidak** terhapus oleh `compose down` (hanya
+   `compose down -v` yang menghapus). Di Portainer, volume diberi prefix
+   nama stack, mis. `arsip-pintar_arsip-models`.
 4. **Resource limit** — tambahkan `deploy.resources` di compose kalau
    deploy ke Swarm / Kubernetes.
-5. **Logging** — default json-file driver. Untuk aggregated logs pakai
-   `logging.driver: "json-file"` + `logging.options` atau driver
-   external (Loki / Fluentd).
+5. **Logging** — compose sudah set `json-file` dengan rotasi
+   (`max-size: 10m`, `max-file: 3`) supaya log tidak memenuhi disk.
+   Untuk agregasi pakai driver eksternal (Loki / Fluentd).
+
+---
+
+## 15. Deploy ke Portainer (image dari GitHub Actions)
+
+Alur produksi: **push ke GitHub → CI build & push image ke GHCR → Portainer
+menarik image & menjalankan stack**. Tidak ada build di server produksi.
+
+```
+git push  ──▶  GitHub Actions  ──▶  ghcr.io/umaraziz01/arsip-pintar-{backend,frontend}
+                                              │
+                                              ▼
+                                    Portainer stack (compose)
+                                              │
+                              ┌───────────────┴───────────────┐
+                              ▼                               ▼
+                    PostgreSQL (external)            MinIO / S3 (external)
+```
+
+### 15.1. Workflow CI
+
+Workflow ada di `.github/workflows/docker-publish.yml`. Trigger:
+push ke `main`, push tag `v*`, atau manual (`workflow_dispatch`).
+
+Tag image yang dihasilkan:
+
+| Tag | Kapan | Pakai untuk |
+|---|---|---|
+| `latest` | setiap push ke `main` | deploy harian |
+| `v1.2.3` / `1.2` | push tag git `v1.2.3` | release terkunci |
+| `sha-<short>` | selalu | rollback ke commit spesifik |
+| `main` | push ke branch `main` | branch lain / testing |
+
+Image tidak pernah dibangun di server produksi, jadi butuh ±10 menit
+setelah push sampai deploy selesai.
+
+### 15.2. Pastikan paket GHCR bisa ditarik Portainer
+
+Default package GHCR = private. Dua opsi:
+
+- **Public** — di GitHub: Package → pilih package → Package settings →
+  Change visibility → Public. Then Portainer bisa `pull` tanpa kredensial.
+- **Private** — di Portainer: Settings → Registries → Add registry →
+  URL `ghcr.io`, username = nama user GitHub, password = Personal Access
+  Token dengan scope `read:packages`.
+
+### 15.3. Buat stack di Portainer
+
+1. **Stacks → Add stack → Repository** (disarankan) atau **Web editor**.
+   - Repository: isi URL repo + branch `main` + Compose path `docker-compose.yml`.
+   - Web editor: paste isi `docker-compose.yml`.
+2. **Environment variables** — isi credential di bawah (Portainer tidak
+   membaca `.env.docker`, jadi semua nilai masuk lewat form ini):
+
+   | Variabel | Wajib | Contoh |
+   |---|---|---|
+   | `DATABASE_URL` | ya | `postgresql+asyncpg://user:pwd@db.host:5432/arsip` |
+   | `DATABASE_URL_SYNC` | ya | `postgresql://user:pwd@db.host:5432/arsip` |
+   | `JWT_SECRET_KEY` | ya | `openssl rand -base64 48` |
+   | `MINIO_ENDPOINT` | ya | `minio.host:9000` |
+   | `MINIO_ACCESS_KEY` | ya | — |
+   | `MINIO_SECRET_KEY` | ya | — |
+   | `MINIO_SECURE` | ya | `true` (TLS) / `false` (HTTP) |
+   | `MINIO_BUCKET` | ya | `arsip-pintar` |
+   | `MINIO_PUBLIC_ENDPOINT` | ya | host yang **dijangkau browser** (bisa berbeda dari `MINIO_ENDPOINT` kalau MinIO di belakang reverse proxy) |
+   | `CORS_ORIGINS` | ya | `https://arsip.yourdomain.com` |
+   | `FRONTEND_URL` | ya | `https://arsip.yourdomain.com` |
+   | `ADMIN_EMAILS` | ya | `admin@yourdomain.com` |
+   | `IMAGE_TAG` | tidak | `latest` (default) atau `v1.2.3` untuk pin versi |
+   | `HOST_PORT_FE` | tidak | port host untuk FE (default `3008`) |
+
+   > Variabel yang kosong akan **menggagalkan deploy** dengan pesan jelas
+   > (compose pakai sintaks `${VAR:?...}`) — jadi tidak ada deploy yang
+   > diam-diam jalan tanpa password DB.
+3. **Deploy the stack**. Tunggu sampai backend `healthy` — compose
+   menjalankan `alembic upgrade head` otomatis sebelum uvicorn start, jadi
+   skema DB ikut ter-migrasi.
+
+### 15.4. Update aplikasi
+
+Di Portainer: **Stack → Update stack → centang "Pull and redeploy"**
+(atau ubah `IMAGE_TAG` lalu update). Image ditarik ulang dari GHCR,
+container di-recreate dengan konfigurasi baru. Volume `arsip-models` dan
+`arsip-config` **tidak** terhapus saat update — file SSO/Drive override
+tetap aman.
+
+Rollback: set `IMAGE_TAG=sha-<short>` atau `v1.2.3` (versi lama), lalu
+update stack lagi.
+
+### 15.5. Checklist produksi
+
+- [ ] Reverse proxy (nginx / Traefik / Caddy) dengan TLS di depan
+      `HOST_PORT_FE`; set `CORS_ORIGINS` & `FRONTEND_URL` ke domain HTTPS.
+- [ ] `DEBUG=false`.
+- [ ] `MINIO_PUBLIC_ENDPOINT` menunjuk host yang bisa diakses browser
+      (dipakai untuk presigned URL download).
+- [ ] Bucket MinIO sudah dibuat / `MINIO_ENABLED=true` (backend membuat
+      bucket otomatis saat start bila belum ada).
+- [ ] Volume `arsip-models` persist — model ONNX download sekali dari
+      GitHub Releases, lalu di-cache di volume.
+- [ ] `GITHUB_TOKEN` diisi bila repo model private (release asset privat).
+
+### 15.6. Troubleshooting
+
+| Gejala | Penyebab & solusi |
+|---|---|
+| `pull access denied` | Paket GHCR private → daftarkan registry kredensial di Portainer (15.2). |
+| `required variable DATABASE_URL is missing` | Env belum diisi di form Environment variables stack. |
+| Backend `unhealthy`, log `connection refused` ke DB | Host/port DB salah, atau firewall server Portainer tidak mengizinkan egress ke DB. |
+| FE 502 di `/api/*` | Backend belum healthy; cek log stack. |
+| `alembic` gagal saat start | Kredensial DB salah / user tidak punya hak buat tabel → cek `DATABASE_URL_SYNC`. |

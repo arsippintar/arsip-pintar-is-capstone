@@ -1,34 +1,103 @@
+# =============================================================================
+# Arsip Pintar — Stack produksi (Portainer / docker compose)
+# -----------------------------------------------------------------------------
+# Stack ini HANYA menjalankan aplikasi (backend + frontend).
+# Database (PostgreSQL) dan object storage (MinIO / S3-compatible) adalah
+# service EXTERNAL — tidak didefinisikan di sini. Keduanya dijangkau lewat
+# env var: DATABASE_URL* dan MINIO_*.
+#
+# Image dibangun & di-push oleh GitHub Actions ke GHCR:
+#   .github/workflows/docker-publish.yml
+# Tag image diambil dari env IMAGE_TAG (default: latest).
+#
+# ── CARA PAKAI DI PORTAINER ────────────────────────────────────────────────
+#   1. Stacks → Add stack → Repository (atau Web editor).
+#   2. Paste file ini (atau pilih repo + branch).
+#   3. Environment variables: isi DATABASE_URL, DATABASE_URL_SYNC,
+#      JWT_SECRET_KEY, MINIO_* (lihat .env.docker.example untuk daftar
+#      lengkap + default).
+#   4. Deploy. Update = redeploy stack (image baru ditarik ulang).
+#
+# Build image MANUAL (kalau tidak pakai GitHub Actions):
+#   docker compose build
+# =============================================================================
+
+name: arsip-pintar
+
 services:
+  # ---------------------------------------------------------------------------
+  # Backend — FastAPI + Alembic + worker klasifikasi IndoBERT
+  # ---------------------------------------------------------------------------
   backend:
-    image: ghcr.io/umaraziz01/arsip-pintar-backend:latest
-    container_name: arsip-backend
+    image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_OWNER:-umaraziz01}/arsip-pintar-backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    working_dir: /app
+
+    # Jalankan migrasi DB dulu, baru start uvicorn. Kalau migrasi gagal,
+    # container exit dan di-restart oleh restart policy (migrasi idempotent).
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port ${PORT_BE:-7000} --proxy-headers"
+
     environment:
+      # ── Runtime ───────────────────────────────────────────────────────────
       - PORT_BE=${PORT_BE:-7000}
       - MODELS_FOLDER=/app/models
-      # Konfigurasi GitHub Release untuk model AI
+      - HF_HOME=/app/.cache/huggingface
+      - TRANSFORMERS_VERBOSITY=error
+      - DEBUG=${DEBUG:-false}
+
+      # ── Database (EXTERNAL — wajib diisi) ────────────────────────────────
+      - DATABASE_URL=${DATABASE_URL:?DATABASE_URL wajib diisi - postgresql+asyncpg://user:pass@host/dbname}
+      - DATABASE_URL_SYNC=${DATABASE_URL_SYNC:?DATABASE_URL_SYNC wajib diisi - postgresql://user:pass@host/dbname}
+
+      # ── Auth ─────────────────────────────────────────────────────────────
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?JWT_SECRET_KEY wajib diisi (min. 32 karakter)}
+      - JWT_ALGORITHM=${JWT_ALGORITHM:-HS256}
+      - JWT_ACCESS_TOKEN_EXPIRES_MIN=${JWT_ACCESS_TOKEN_EXPIRES_MIN:-1440}
+      - JWT_REFRESH_TOKEN_EXPIRES_MIN=${JWT_REFRESH_TOKEN_EXPIRES_MIN:-10080}
+      - ADMIN_EMAILS=${ADMIN_EMAILS:-}
+      - OPA_URL=${OPA_URL:-}
+
+      # ── CORS & origin frontend ───────────────────────────────────────────
+      # CORS_ORIGINS harus memuat origin publik FE (dan origin lokal FE
+      # bila masih dipakai untuk debugging).
+      - CORS_ORIGINS=${CORS_ORIGINS:-*}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3008}
+
+      # ── Object storage / MinIO (EXTERNAL — wajib diisi) ──────────────────
+      - MINIO_ENABLED=${MINIO_ENABLED:-true}
+      - MINIO_ENDPOINT=${MINIO_ENDPOINT:?MINIO_ENDPOINT wajib diisi - minio.example.com:9000}
+      - MINIO_PUBLIC_ENDPOINT=${MINIO_PUBLIC_ENDPOINT:-}
+      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY wajib diisi}
+      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY:?MINIO_SECRET_KEY wajib diisi}
+      - MINIO_BUCKET=${MINIO_BUCKET:-arsip-pintar}
+      - MINIO_SECURE=${MINIO_SECURE:-false}
+      - MINIO_REGION=${MINIO_REGION:-us-east-1}
+      - PRESIGNED_EXPIRES_SECONDS=${PRESIGNED_EXPIRES_SECONDS:-60}
+
+      # ── Batasan upload & storage ────────────────────────────────────────
+      - MAX_FILE_SIZE_BYTES=${MAX_FILE_SIZE_BYTES:-10485760}
+      - MAX_FOLDER_TOTAL_BYTES=${MAX_FOLDER_TOTAL_BYTES:-52428800}
+      - MAX_FILES_PER_UPLOAD=${MAX_FILES_PER_UPLOAD:-500}
+      - PART_SIZE=${PART_SIZE:-5242880}
+      - DEFAULT_STORAGE_QUOTA_BYTES=${DEFAULT_STORAGE_QUOTA_BYTES:-16106127360}
+      - MAX_MODEL_FILE_BYTES=${MAX_MODEL_FILE_BYTES:-734003200}
+
+      # ── OCR & klasifikasi ────────────────────────────────────────────────
+      - OCR_LANG=${OCR_LANG:-ind+eng}
+      - OCR_MIN_TEXT_LENGTH=${OCR_MIN_TEXT_LENGTH:-12}
+      - CLASSIFIER_CONFIDENCE_THRESHOLD=${CLASSIFIER_CONFIDENCE_THRESHOLD:-0.55}
+      - CLASSIFIER_MODEL_FILE=${CLASSIFIER_MODEL_FILE:-model.onnx}
+      - CLASSIFIER_MAX_CHARS=${CLASSIFIER_MAX_CHARS:-2000}
+
+      # ── Model ONNX dari GitHub Releases ──────────────────────────────────
       - GITHUB_REPO=${GITHUB_REPO:-UmarAziz01/arsip-pintar-is}
       - MODEL_TAG=${MODEL_TAG:-v1.0.0}
       - MODEL_ASSET_NAME=${MODEL_ASSET_NAME:-indobert-onnx-model.tar.gz}
       - GITHUB_TOKEN=${GITHUB_TOKEN:-}
-      # Database, JWT, MinIO, CORS, SMTP (isi di Portainer Env Variables)
-      - DATABASE_URL=${DATABASE_URL}
-      - DATABASE_URL_SYNC=${DATABASE_URL_SYNC}
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
-      - ADMIN_EMAILS=${ADMIN_EMAILS:-}
-      - CORS_ORIGINS=${CORS_ORIGINS:-*}
-      # Origin frontend — dipakai backend untuk memvalidasi tujuan redirect
-      # setelah callback SSO (harus ada di CORS_ORIGINS juga).
-      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3008}
-      - MINIO_ENABLED=${MINIO_ENABLED:-true}
-      - MINIO_ENDPOINT=${MINIO_ENDPOINT}
-      - MINIO_PUBLIC_ENDPOINT=${MINIO_PUBLIC_ENDPOINT:-}
-      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY}
-      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY}
-      - MINIO_BUCKET=${MINIO_BUCKET:-arsip-pintar}
-      - MINIO_SECURE=${MINIO_SECURE:-false}
-      # SSO / OIDC — baseline; admin bisa override lewat UI /admin/sso
-      # (file override disimpan di volume arsip-config).
+
+      # ── SSO / OIDC ───────────────────────────────────────────────────────
       - SSO_ENABLED=${SSO_ENABLED:-false}
       - SSO_CLIENT_ID=${SSO_CLIENT_ID:-}
       - SSO_CLIENT_SECRET=${SSO_CLIENT_SECRET:-}
@@ -41,12 +110,15 @@ services:
       - SSO_BUTTON_LABEL=${SSO_BUTTON_LABEL:-Login dengan SSO}
       - SSO_AUTO_REGISTER=${SSO_AUTO_REGISTER:-true}
       - SSO_CONFIG_FILE=/app/config/sso_config.json
+
+      # ── Keycloak (OIDC) ──────────────────────────────────────────────────
       - KEYCLOAK_URL=${KEYCLOAK_URL:-}
       - KEYCLOAK_REALM=${KEYCLOAK_REALM:-}
       - KEYCLOAK_CLIENT_ID=${KEYCLOAK_CLIENT_ID:-}
       - KEYCLOAK_CLIENT_SECRET=${KEYCLOAK_CLIENT_SECRET:-}
       - KEYCLOAK_AUTHZ_CLIENT_ID=${KEYCLOAK_AUTHZ_CLIENT_ID:-}
-      # Google Drive (OAuth2 per-user + mirror dokumen)
+
+      # ── Google Drive (mirror dokumen) ────────────────────────────────────
       - GOOGLE_DRIVE_ENABLED=${GOOGLE_DRIVE_ENABLED:-false}
       - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
@@ -56,42 +128,86 @@ services:
       - GOOGLE_DRIVE_ROOT_FOLDER=${GOOGLE_DRIVE_ROOT_FOLDER:-Arsip Pintar}
       - GOOGLE_DRIVE_MIRROR_ENABLED=${GOOGLE_DRIVE_MIRROR_ENABLED:-true}
       - GOOGLE_DRIVE_RETRY_INTERVAL_SECONDS=${GOOGLE_DRIVE_RETRY_INTERVAL_SECONDS:-900}
-      # File override disimpan di volume arsip-config (sama seperti SSO).
       - GOOGLE_DRIVE_CONFIG_FILE=/app/config/gdrive_config.json
+
+      # ── SMTP (reset password) ────────────────────────────────────────────
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASS=${SMTP_PASS:-}
+      - SMTP_SECURE=${SMTP_SECURE:-false}
+      - SMTP_FROM_NAME=${SMTP_FROM_NAME:-Arsip Pintar}
+      - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL:-}
+      - SMTP_REPLY_TO_NAME=${SMTP_REPLY_TO_NAME:-Arsip Pintar}
+      - SMTP_MAIL_TEST_TO=${SMTP_MAIL_TEST_TO:-}
+
     volumes:
+      # Model ONNX (di-download sekali dari GitHub Releases, lalu di-cache).
       - arsip-models:/app/models
+      # Override konfigurasi SSO & Google Drive yang disetel dari UI admin.
       - arsip-config:/app/config
+
     ports:
+      # Backend tidak wajib dipublish — FE sudah reverse-proxy /api ke sini.
+      # Publish hanya kalau butuh akses API langsung (curl, health check host).
       - "${HOST_PORT_BE:-7000}:${PORT_BE:-7000}"
+
+    # Penting di Linux: DB/MinIO yang jalan di host Portainer bisa dijangkau
+    # lewat host.docker.internal (tidak perlu IP host hardcoded).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
     networks:
       - arsip-net
+
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:${PORT_BE:-7000}/health"]
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 30s
+      start_period: 40s
 
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ---------------------------------------------------------------------------
+  # Frontend — Vite build statis di-serve nginx, reverse-proxy /api → backend
+  # ---------------------------------------------------------------------------
   frontend:
-    image: ghcr.io/umaraziz01/arsip-pintar-frontend:latest
-    container_name: arsip-frontend
+    image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_OWNER:-umaraziz01}/arsip-pintar-frontend:${IMAGE_TAG:-latest}
     restart: unless-stopped
+
     depends_on:
       backend:
         condition: service_healthy
+
     environment:
       - PORT_FE=${PORT_FE:-80}
+      # Port service `backend` di docker network (harus sama dengan PORT_BE).
       - BACKEND_PORT=${PORT_BE:-7000}
+
     ports:
+      # Port publik untuk aplikasi (letakkan reverse proxy / TLS di depan ini).
       - "${HOST_PORT_FE:-3008}:${PORT_FE:-80}"
+
     networks:
       - arsip-net
+
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:${PORT_FE:-80}/healthz"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 5s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   arsip-models:
@@ -100,4 +216,4 @@ volumes:
 networks:
   arsip-net:
     driver: bridge
-    name: arsip-net
+    name: ${STACK_NETWORK_NAME:-arsip-net}
