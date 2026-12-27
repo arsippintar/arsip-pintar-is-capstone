@@ -34,28 +34,72 @@
  * env (Vite):
  *  - VITE_ARSIP_API_URL      → origin backend, mis. http://localhost:7000
  *                               WAJIB di-set untuk production build.
+ *                               Boleh berisi path, mis. "https://host/api".
  *  - VITE_ARSIP_API_PREFIX   → base path, default "/api"
  */
 
 const envUrl = import.meta.env.VITE_ARSIP_API_URL?.trim()
 const envPrefix = import.meta.env.VITE_ARSIP_API_PREFIX?.trim()
 
-const DEFAULT_PREFIX = envPrefix && envPrefix.length > 0 ? envPrefix : "/api"
+/** Prefix API — selalu diawali "/", tanpa trailing slash. Default "/api". */
+function normalizePrefix(raw: string | undefined): string {
+  const p = (raw ?? "").trim()
+  if (!p) return "/api"
+  const withSlash = p.startsWith("/") ? p : `/${p}`
+  return withSlash.replace(/\/+$/, "") || "/api"
+}
+
+/** Buang trailing slash supaya join origin+prefix tidak menghasilkan "//". */
+function normalizeOrigin(raw: string | undefined): string {
+  return (raw ?? "").trim().replace(/\/+$/, "")
+}
+
+/**
+ * Gabung origin + prefix tanpa menghasilkan prefix ganda.
+ *
+ * `VITE_ARSIP_API_URL` sering diisi dengan base URL yang SUDAH memuat
+ * prefix — misalnya "https://host/api" (dipakai FE yang di-host di
+ * belakang reverse proxy) atau "/api" (image Docker, FE dan BE satu
+ * origin). Kalau prefix tetap ditambahkan, hasilnya "/api/api" dan
+ * semua request kena 404.
+ *
+ * Jadi: kalau base URL sudah berakhir dengan prefix, prefix itu
+ * dihitung sekali saja.
+ */
+function joinOriginPrefix(base: string, prefix: string): string {
+  if (!base) return prefix
+  const lowerBase = base.toLowerCase()
+  const lowerPrefix = prefix.toLowerCase()
+  if (lowerPrefix !== "/" && lowerBase.endsWith(lowerPrefix)) {
+    const stripped = base.slice(0, base.length - prefix.length).replace(/\/+$/, "")
+    return `${stripped}${prefix}`
+  }
+  return `${base}${prefix}`
+}
+
+const DEFAULT_PREFIX = normalizePrefix(envPrefix)
+
+// Base URL dari env. Kosong = pakai path relatif, FE dan BE satu origin
+// (nginx di container FE yang mem-proxy /api ke backend).
+const CONFIGURED_BASE = normalizeOrigin(envUrl)
+
+// Base URL akhir — sudah dipastikan tidak ada prefix ganda.
+const RESOLVED_BASE_URL = joinOriginPrefix(CONFIGURED_BASE, DEFAULT_PREFIX)
 
 // Saat dev, origin kosong → pakai path relatif `/api` agar request
 // di-proxy Vite ke localhost:7000 (lihat vite.config.ts). Saat prod,
 // env WAJIB di-set ke domain publik — kita log error kalau lupa.
 let DEFAULT_ORIGIN: string
-if (envUrl && envUrl.length > 0) {
-  DEFAULT_ORIGIN = envUrl.replace(/\/+$/, "")
+if (CONFIGURED_BASE && !CONFIGURED_BASE.startsWith("/")) {
+  DEFAULT_ORIGIN = CONFIGURED_BASE
 } else if (import.meta.env.PROD) {
   DEFAULT_ORIGIN = ""
   // eslint-disable-next-line no-console
-  console.error(
-    "[arsip-pintar] VITE_ARSIP_API_URL belum di-set. " +
-      "Build production akan gagal request ke backend. " +
-      "Set env variable saat build, mis. " +
-      'VITE_ARSIP_API_URL="https://arsippintar.sinflab.my.id"',
+  console.warn(
+    "[arsip-pintar] VITE_ARSIP_API_URL kosong → memakai path relatif " +
+      `("${RESOLVED_BASE_URL}"). Ini benar kalau FE & BE di-proxy ` +
+      "lewat satu origin (mis. nginx di container FE). Kalau FE di-host " +
+      'sendiri (Vercel/Netlify), set VITE_ARSIP_API_URL ke URL publik backend.',
   )
 } else {
   // Dev: kosongkan origin → axios pakai baseURL relatif, di-proxy Vite.
@@ -154,10 +198,8 @@ export const BACKEND_CONFIG = {
 
 export type BackendConfig = typeof BACKEND_CONFIG
 
-/** Gabung origin + prefix jadi baseURL axios. */
-export const API_BASE_URL = DEFAULT_ORIGIN
-  ? `${BACKEND_CONFIG.MAIN_API.origin}${BACKEND_CONFIG.MAIN_API.prefix}`
-  : BACKEND_CONFIG.MAIN_API.prefix
+/** Base URL axios — origin + prefix, tanpa prefix ganda. */
+export const API_BASE_URL = RESOLVED_BASE_URL
 
 /** True kalau baseURL menunjuk ke origin yang berbeda dari host FE. */
 export const IS_CROSS_ORIGIN =

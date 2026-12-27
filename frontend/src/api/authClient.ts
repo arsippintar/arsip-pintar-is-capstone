@@ -8,10 +8,10 @@
  */
 
 import axios, { type AxiosInstance } from "axios"
-import { BACKEND_CONFIG } from "./config"
+import { API_BASE_URL, BACKEND_CONFIG } from "./config"
 
 export const authApi: AxiosInstance = axios.create({
-  baseURL: `${BACKEND_CONFIG.MAIN_API.origin}${BACKEND_CONFIG.MAIN_API.prefix}`,
+  baseURL: API_BASE_URL,
   headers: {
     "Content-Type": "application/json",
     Accept: "application/json",
