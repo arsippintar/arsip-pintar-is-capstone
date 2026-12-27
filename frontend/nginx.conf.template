@@ -35,6 +35,10 @@ server {
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 
+    # DNS internal Docker — dipakai untuk resolve ulang hostname `backend`
+    # (lihat blok location /api/ di bawah). 127.0.0.11 = embedded DNS Docker.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+
     # Cache agresif untuk asset dengan hash di nama file (output Vite).
     location ~* ^/assets/.*\.(?:js|css|woff2?|ttf|svg|png|jpe?g|gif|webp|ico)$ {
         expires 1y;
@@ -46,8 +50,14 @@ server {
     # FE berbicara ke hostname yang sama (frontend service) → nginx forward
     # ke service `backend` di docker network. Backend tetap verifikasi
     # CORS_ORIGINS, jadi origin FE harus ada di sana.
+    #
+    # Hostname `backend` di-resolve lewat DNS internal Docker (127.0.0.11)
+    # secara berkala, bukan sekali saat start. Backend yang di-recreate
+    # (mis. saat update stack) mendapat IP baru — tanpa ini nginx masih
+    # memegang IP lama dan semua request /api jadi 502.
     location /api/ {
-        proxy_pass http://backend:${BACKEND_PORT};
+        set $backend_upstream "backend:${BACKEND_PORT}";
+        proxy_pass http://$backend_upstream;
         proxy_http_version 1.1;
 
         proxy_set_header Host              $host;

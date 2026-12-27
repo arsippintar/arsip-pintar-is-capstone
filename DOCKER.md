@@ -596,7 +596,7 @@ Alur produksi: **push ke GitHub → CI build & push image ke GHCR → Portainer
 menarik image & menjalankan stack**. Tidak ada build di server produksi.
 
 ```
-git push  ──▶  GitHub Actions  ──▶  ghcr.io/umaraziz01/arsip-pintar-{backend,frontend}
+git push  ──▶  GitHub Actions  ──▶  ghcr.io/arsippintar/arsip-pintar-{backend,frontend}
                                               │
                                               ▼
                                     Portainer stack (compose)
@@ -625,10 +625,15 @@ setelah push sampai deploy selesai.
 
 ### 15.2. Pastikan paket GHCR bisa ditarik Portainer
 
-Default package GHCR = private. Dua opsi:
+Image dipublish ke `ghcr.io/arsippintar/arsip-pintar-backend` dan
+`ghcr.io/arsippintar/arsip-pintar-frontend` (owner = `github.repository_owner`
+dari repo `arsippintar/arsip-pintar-is-capstone`). Saat ini kedua paket
+sudah **public**, jadi Portainer bisa `pull` tanpa kredensial tambahan.
+
+Kalau nanti paketnya diubah jadi private:
 
 - **Public** — di GitHub: Package → pilih package → Package settings →
-  Change visibility → Public. Then Portainer bisa `pull` tanpa kredensial.
+  Change visibility → Public.
 - **Private** — di Portainer: Settings → Registries → Add registry →
   URL `ghcr.io`, username = nama user GitHub, password = Personal Access
   Token dengan scope `read:packages`.

@@ -29,7 +29,7 @@ services:
   # Backend — FastAPI + Alembic + worker klasifikasi IndoBERT
   # ---------------------------------------------------------------------------
   backend:
-    image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_OWNER:-umaraziz01}/arsip-pintar-backend:${IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_OWNER:-arsippintar}/arsip-pintar-backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     working_dir: /app
 
@@ -92,7 +92,7 @@ services:
       - CLASSIFIER_MAX_CHARS=${CLASSIFIER_MAX_CHARS:-2000}
 
       # ── Model ONNX dari GitHub Releases ──────────────────────────────────
-      - GITHUB_REPO=${GITHUB_REPO:-UmarAziz01/arsip-pintar-is}
+      - GITHUB_REPO=${GITHUB_REPO:-arsippintar/arsip-pintar-is-capstone}
       - MODEL_TAG=${MODEL_TAG:-v1.0.0}
       - MODEL_ASSET_NAME=${MODEL_ASSET_NAME:-indobert-onnx-model.tar.gz}
       - GITHUB_TOKEN=${GITHUB_TOKEN:-}
@@ -177,7 +177,7 @@ services:
   # Frontend — Vite build statis di-serve nginx, reverse-proxy /api → backend
   # ---------------------------------------------------------------------------
   frontend:
-    image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_OWNER:-umaraziz01}/arsip-pintar-frontend:${IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_OWNER:-arsippintar}/arsip-pintar-frontend:${IMAGE_TAG:-latest}
     restart: unless-stopped
 
     depends_on:
